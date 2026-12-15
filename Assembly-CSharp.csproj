@@ -59,6 +59,7 @@
     <Compile Include="Assets\Scripts\UI\StatesHUD.cs" />
     <Compile Include="Assets\Scripts\Drone\Video\WebcamDisplay.cs" />
     <Compile Include="Assets\Props&amp;TexturesAssetStore\Hanzzz\MeshDemolisher\Scripts\MeshDemolisher.cs" />
+    <Compile Include="Assets\Scripts\Drone\Telemetry\TelloMissionPadTracker.cs" />
     <Compile Include="Assets\Scripts\Gameplay\Gems\GemProximityDestroy.cs" />
     <Compile Include="Assets\Scripts\Gameplay\Gates\GatePart.cs" />
     <Compile Include="Assets\Scripts\Coordinates\GPSCoordinateConverter.cs" />
@@ -73,6 +74,7 @@
     <Compile Include="Assets\Scripts\Drone\Telemetry\VirtualDroneTelemetry.cs" />
     <Compile Include="Assets\Props&amp;TexturesAssetStore\Hanzzz\MeshDemolisher\Scripts\Internal\IntStruct.cs" />
     <Compile Include="Assets\Scripts\Coordinates\WorldAnchor.cs" />
+    <Compile Include="Assets\Scripts\Drone\Telemetry\TelloTelemetry.cs" />
     <Compile Include="Assets\Props&amp;TexturesAssetStore\Hanzzz\MeshDemolisher\Scripts\Internal\CDT\CDT_FaceRecovery.cs" />
     <Compile Include="Assets\Scripts\Gameplay\Gates\GateTrigger.cs" />
     <Compile Include="Assets\Props&amp;TexturesAssetStore\Hanzzz\MeshDemolisher\Scripts\Internal\FloatStruct.cs" />
@@ -96,6 +98,7 @@
     <Compile Include="Assets\Scripts\Drone\Video\TelloVideoDisplay.cs" />
     <Compile Include="Assets\Scripts\Results\OptimalAndRealPath.cs" />
     <Compile Include="Assets\Props&amp;TexturesAssetStore\Hanzzz\MeshDemolisher\Scripts\Internal\CDT\CDT_Utility.cs" />
+    <Compile Include="Assets\Scripts\Drone\Telemetry\TelloPositionEstimator.cs" />
     <Compile Include="Assets\Props&amp;TexturesAssetStore\Hanzzz\MeshDemolisher\Scripts\PointGenerator.cs" />
     <Compile Include="Assets\Props&amp;TexturesAssetStore\Hanzzz\MeshDemolisher\Scripts\PointGeneratorEditor.cs" />
     <Compile Include="Assets\Props&amp;TexturesAssetStore\Hanzzz\MeshDemolisher\Scripts\Internal\GeometricObject.cs" />

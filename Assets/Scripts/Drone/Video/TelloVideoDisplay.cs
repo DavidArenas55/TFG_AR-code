@@ -20,6 +20,7 @@ public class TelloVideoDisplay : MonoBehaviour
     private Task<string> processErrors;
     private Task<bool> videoReady;
     private Coroutine frameLoop;
+    private TelloTelemetry telemetry;
 
     public void StartStream(RawImage image, AspectRatioFitter fitter)
     {
@@ -84,6 +85,12 @@ public class TelloVideoDisplay : MonoBehaviour
                 continue;
             }
 
+            if (telemetry == null)
+            {
+                telemetry = gameObject.AddComponent<TelloTelemetry>();
+                telemetry.StartReceiving(frameClient);
+            }
+
             Task<byte[]> request = frameClient.GetByteArrayAsync(FrameUrl);
             while (!request.IsCompleted)
                 yield return null;
@@ -144,6 +151,13 @@ public class TelloVideoDisplay : MonoBehaviour
         {
             StopCoroutine(frameLoop);
             frameLoop = null;
+        }
+
+        if (telemetry != null)
+        {
+            telemetry.StopReceiving();
+            Destroy(telemetry);
+            telemetry = null;
         }
 
         frameClient?.Dispose();

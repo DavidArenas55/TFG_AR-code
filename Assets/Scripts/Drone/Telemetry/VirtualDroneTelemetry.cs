@@ -73,6 +73,13 @@ public class VirtualDroneTelemetry : MonoBehaviour
         targetPosition = position;
         targetRotation = rotation;
     }
+
+    public void SetUnityPose(Vector3 position, Quaternion rotation, bool immediate)
+    {
+        SetUnityPose(position, rotation);
+        if (immediate)
+            transform.SetPositionAndRotation(position, rotation);
+    }
     // Actualiza la representación y el estado del dron a partir de datos Unity.
     // No realiza conversiones GPS.
     public void SetUnityTelemetry(

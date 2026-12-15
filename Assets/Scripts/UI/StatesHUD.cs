@@ -12,6 +12,9 @@ public class StatesHUD : MonoBehaviour
     public Text batteryText;   
     public Text flightModeText;
 
+    private TelloTelemetry telloTelemetry;
+    private float nextTelloLookup;
+
     void Start()
     {
         if (!drone)
@@ -19,6 +22,9 @@ public class StatesHUD : MonoBehaviour
 
         if (!telemetryText || !batteryText || !flightModeText)
             Debug.LogWarning("TelemetryHUD: Asigna telemetryTextLeft, batteryTextRight y flightModeText en el Inspector.");
+
+        if (telemetryText && ConnectionConfig.SelectedDrone == ConnectionConfig.DroneType.Tello)
+            telemetryText.alignment = TextAnchor.MiddleLeft;
     }
 
     void Update()
@@ -44,10 +50,7 @@ public class StatesHUD : MonoBehaviour
             }
             else
             {
-                // Pendiente de integrar la telemetría real del Tello.
-                telemetryText.text =
-                    "ALT: --\n" +
-                    "HDG: --";
+                UpdateTelloText();
             }
         }
 
@@ -67,5 +70,25 @@ public class StatesHUD : MonoBehaviour
                 $"Status: {armStatus}";
         }
 
+    }
+
+    private void UpdateTelloText()
+    {
+        if (!telloTelemetry && Time.unscaledTime >= nextTelloLookup)
+        {
+            telloTelemetry = FindFirstObjectByType<TelloTelemetry>();
+            nextTelloLookup = Time.unscaledTime + 0.5f;
+        }
+
+        (float? height, float? heading, Vector3 position) = telloTelemetry
+            ? telloTelemetry.GetHudTelemetry()
+            : (null, null, default);
+
+        string altitudeText = height.HasValue ? $"{height.Value:0.00} m" : "--";
+        string headingText = heading.HasValue ? $"{heading.Value:0.0}°" : "--";
+        string x = heading.HasValue ? $"{position.x:0.00}" : "--";
+        string y = height.HasValue ? $"{position.y:0.00}" : "--";
+        string z = heading.HasValue ? $"{position.z:0.00}" : "--";
+        telemetryText.text = $"ALT {altitudeText}   HDG {headingText}\nPAD   X {x}   Y {y}   Z {z} m";
     }
 }
