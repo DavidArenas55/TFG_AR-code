@@ -80,9 +80,9 @@ public class TelloTelemetry : MonoBehaviour
         rig = FindFirstObjectByType<VirtualDroneTelemetry>();
         if (rig != null)
         {
-            sceneOrigin = rig.transform.position;
-            sceneRotation = rig.transform.rotation;
-            sceneHeading = Quaternion.Euler(0, rig.transform.eulerAngles.y, 0);
+            sceneOrigin = rig.TakeoffPose.position;
+            sceneRotation = rig.TakeoffPose.rotation;
+            sceneHeading = Quaternion.Euler(0, sceneRotation.eulerAngles.y, 0);
         }
         else
         {

@@ -134,8 +134,7 @@ public class ScenarioCreatorController : MonoBehaviour
         removeGameObjectButton.onClick.AddListener(OnRemoveGameObjectClicked);
         saveScenarioButton.onClick.AddListener(OnSaveClicked);
 
-        bool isLocal = ConnectionConfig.CustomCoordinateSystem ==
-            ConnectionConfig.CoordinateSystem.Local;
+        bool isLocal = UsesCartesianCoordinates;
 
         gpsToggle.SetIsOnWithoutNotify(!isLocal);
         localToggle.SetIsOnWithoutNotify(isLocal);
@@ -184,8 +183,7 @@ public class ScenarioCreatorController : MonoBehaviour
     }
     void AddGameObjectToList(int id, string type, double latitude, double longitude, double altitude, double heading, float? diameter, int? width, int? height, string rotation, bool? scoreTarget, bool? circuitTarget, bool? endGameObject, bool? gemsRandomPosition, int? numberOfGems, bool? stopwatchObject, string destructionMethod)
     {
-        bool isLocal = ConnectionConfig.CustomCoordinateSystem ==
-            ConnectionConfig.CoordinateSystem.Local;
+        bool isLocal = UsesCartesianCoordinates;
 
         ScenarioObjectData newObject = new ScenarioObjectData
         {
@@ -289,8 +287,7 @@ public class ScenarioCreatorController : MonoBehaviour
         if (!HasValidCoordinates()) return;
         // Campos obligatorios / comunes
         double lat = 0, lon = 0, alt = 0, heading = 0;
-        bool isLocal = ConnectionConfig.CustomCoordinateSystem ==
-            ConnectionConfig.CoordinateSystem.Local;
+        bool isLocal = UsesCartesianCoordinates;
 
         if (latitudeInputField.interactable)
         {
@@ -490,8 +487,7 @@ public class ScenarioCreatorController : MonoBehaviour
 
             if (obj.gemsRandomPosition != true)
             {
-                if (ConnectionConfig.CustomCoordinateSystem ==
-                    ConnectionConfig.CoordinateSystem.Local)
+                if (UsesCartesianCoordinates)
                 {
                     infoParts.Add($"Pos: ({obj.localX}, {obj.localY}, {obj.localZ})m");
                 }
@@ -899,11 +895,12 @@ public class ScenarioCreatorController : MonoBehaviour
         latitudeInputField.text = latitude.ToString("F8");
         longitudeInputField.text = longitude.ToString("F8");
     }
+    private static bool UsesCartesianCoordinates =>
+        ConnectionConfig.CustomCoordinateSystem == ConnectionConfig.CoordinateSystem.Local;
+
     void UpdateCoordinateLabels()
     {
-        bool isLocal = ConnectionConfig.CustomCoordinateSystem ==
-            ConnectionConfig.CoordinateSystem.Local;
-
+        bool isLocal = UsesCartesianCoordinates;
         latitudeLabel.text = isLocal ? "X (m):" : "Latitude:";
         longitudeLabel.text = isLocal ? "Z (m):" : "Longitude:";
         altitudeLabel.text = isLocal ? "Y (m):" : "Altitude (m):";
@@ -924,9 +921,7 @@ public class ScenarioCreatorController : MonoBehaviour
                 ConnectionConfig.CustomCoordinateSystem ==
                 ConnectionConfig.CoordinateSystem.GPS);
 
-            localToggle.SetIsOnWithoutNotify(
-                ConnectionConfig.CustomCoordinateSystem ==
-                ConnectionConfig.CoordinateSystem.Local);
+            localToggle.SetIsOnWithoutNotify(UsesCartesianCoordinates);
 
             if (debugText2 != null)
             {
@@ -943,8 +938,7 @@ public class ScenarioCreatorController : MonoBehaviour
         gpsToggle.SetIsOnWithoutNotify(
             system == ConnectionConfig.CoordinateSystem.GPS);
 
-        localToggle.SetIsOnWithoutNotify(
-            system == ConnectionConfig.CoordinateSystem.Local);
+        localToggle.SetIsOnWithoutNotify(UsesCartesianCoordinates);
 
         UpdateCoordinateLabels();
 
@@ -978,9 +972,8 @@ public class ScenarioCreatorController : MonoBehaviour
         InitInputsState();
         RefreshListUI();
 
-        // Mostrar GPS, que es el sistema inicial de un escenario nuevo.
-        gpsToggle.SetIsOnWithoutNotify(true);
-        localToggle.SetIsOnWithoutNotify(false);
+        gpsToggle.SetIsOnWithoutNotify(!UsesCartesianCoordinates);
+        localToggle.SetIsOnWithoutNotify(UsesCartesianCoordinates);
         UpdateCoordinateLabels();
     }
 }

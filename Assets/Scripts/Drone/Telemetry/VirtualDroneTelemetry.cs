@@ -39,6 +39,13 @@ public class VirtualDroneTelemetry : MonoBehaviour
     [SerializeField] private float batteryVoltage_V;
     [SerializeField] private float batteryRemaining_pct;
 
+    public Pose TakeoffPose { get; private set; }
+
+    void Awake()
+    {
+        TakeoffPose = new Pose(transform.position, transform.rotation);
+    }
+
     void Start()
     {
         targetPosition = transform.position;

@@ -89,10 +89,23 @@ public static class ScenarioPersistence
             return null;
         }
 
-        string json = File.ReadAllText(filePath);
+        CustomScenarioSaveData data;
+        try
+        {
+            string json = File.ReadAllText(filePath);
+            data = JsonConvert.DeserializeObject<CustomScenarioSaveData>(json);
+        }
+        catch (Exception error) when (error is IOException || error is UnauthorizedAccessException || error is JsonException)
+        {
+            Debug.LogError($"No se pudo leer el escenario «{scenarioName}». {error.Message}");
+            return null;
+        }
 
-        CustomScenarioSaveData data =
-            JsonConvert.DeserializeObject<CustomScenarioSaveData>(json);
+        if (data != null && !Enum.IsDefined(typeof(ConnectionConfig.CoordinateSystem), data.coordinateSystem))
+        {
+            Debug.LogError($"Sistema de coordenadas no válido en el escenario «{scenarioName}».");
+            return null;
+        }
 
         return data;
     }

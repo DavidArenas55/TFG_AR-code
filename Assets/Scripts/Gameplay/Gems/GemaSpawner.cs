@@ -158,6 +158,10 @@ public class GemaSpawner : MonoBehaviour
 
     void SpawnCustomScenarioGems()
     {
+        if (!CustomScenario.TryGetTakeoffFrame(out Pose? takeoffFrame))
+            return;
+
+        float takeoffHeading = takeoffFrame?.rotation.eulerAngles.y ?? 0f;
         WorldAnchor worldAnchor = FindFirstObjectByType<WorldAnchor>();
         int scoreGemsCount = 0;
 
@@ -191,25 +195,8 @@ public class GemaSpawner : MonoBehaviour
                 // B) MODO POSICIÓN FIJA (Coordenadas)
                 else
                 {
-                    Vector3 pos;
-
-                    if (ConnectionConfig.CustomCoordinateSystem ==
-                        ConnectionConfig.CoordinateSystem.GPS)
-                    {
-                        pos = worldAnchor.GPSToUnity(
-                            obj.latitude, obj.longitude) +
-                            new Vector3(0, (float)obj.altitude, 0);
-                    }
-                    else
-                    {
-                        pos = new Vector3(
-                            obj.localX,
-                            obj.localY,
-                            obj.localZ);
-                    }
-
-                    Vector3 gemPos = pos + new Vector3(0, -1f, 0);
-                    Quaternion rot = Quaternion.Euler(0, (float)obj.heading - 18f, 0);
+                    Vector3 gemPos = CustomScenario.GetObjectPosition(obj, worldAnchor, takeoffFrame);
+                    Quaternion rot = Quaternion.Euler(0, takeoffHeading + (float)obj.heading - 18f, 0);
 
                     GameObject g = Instantiate(prefab, gemPos, rot, gemsParent);
 

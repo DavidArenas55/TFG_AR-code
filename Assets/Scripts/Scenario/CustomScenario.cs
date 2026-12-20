@@ -4,6 +4,39 @@ using UnityEngine;
 
 public static class CustomScenario
 {
+    internal static bool TryGetTakeoffFrame(out Pose? frame)
+    {
+        frame = null;
+        if (ConnectionConfig.CustomCoordinateSystem != ConnectionConfig.CoordinateSystem.Local)
+            return true;
+
+        var rig = Object.FindFirstObjectByType<VirtualDroneTelemetry>();
+        if (rig == null)
+        {
+            Debug.LogError("El escenario requiere una referencia de despegue.");
+            return false;
+        }
+
+        Pose takeoff = rig.TakeoffPose;
+        frame = new Pose(takeoff.position, Quaternion.Euler(0, takeoff.rotation.eulerAngles.y, 0));
+        return true;
+    }
+
+    internal static Vector3 GetObjectPosition(ScenarioObjectData obj, WorldAnchor worldAnchor, Pose? takeoffFrame)
+    {
+        if (ConnectionConfig.CustomCoordinateSystem == ConnectionConfig.CoordinateSystem.GPS)
+        {
+            return worldAnchor.GPSToUnity(obj.latitude, obj.longitude) +
+                new Vector3(0, (float)obj.altitude, 0) + Vector3.down;
+        }
+
+        var position = new Vector3(obj.localX, obj.localY, obj.localZ);
+        if (takeoffFrame is Pose frame)
+            return frame.position + frame.rotation * position;
+
+        return position + Vector3.down;
+    }
+
     public static int Load(
         Transform parent,
         WorldAnchor worldAnchor,
@@ -19,38 +52,25 @@ public static class CustomScenario
         GameObject wallRight,
         GameObject wallMiddle)
     {
+        if (!TryGetTakeoffFrame(out Pose? takeoffFrame))
+            return 0;
+
+        float takeoffHeading = takeoffFrame?.rotation.eulerAngles.y ?? 0f;
         int globalCircuitIndexCounter = 0;
 
         foreach (var obj in objects)
         {
-            Vector3 position;
-
-            if (ConnectionConfig.CustomCoordinateSystem ==
-                ConnectionConfig.CoordinateSystem.GPS)
-            {
-                position = worldAnchor.GPSToUnity(
-                    obj.latitude, obj.longitude) +
-                    new Vector3(0, (float)obj.altitude, 0);
-            }
-            else
-            {
-                position = new Vector3(
-                    obj.localX,
-                    obj.localY,
-                    obj.localZ);
-            }
-
-            Quaternion rotation = Quaternion.Euler(
-                90, (float)obj.heading, 0);
+            Vector3 position = GetObjectPosition(obj, worldAnchor, takeoffFrame);
+            float heading = takeoffHeading + (float)obj.heading;
+            Quaternion rotation = Quaternion.Euler(90, heading, 0);
 
             GameObject instantiatedObj = null;
 
             switch (obj.type)
             {
                 case "Ring":
-                    Vector3 ringPosition = position + new Vector3(0, -1f, 0);
                     instantiatedObj = Object.Instantiate(
-                        ring, ringPosition, rotation, parent);
+                        ring, position, rotation, parent);
 
                     float ringDiameter = obj.diameter ?? 2f;
                     float ringScale = ringDiameter / 200f;
@@ -60,27 +80,25 @@ public static class CustomScenario
 
                 case "Arc":
                     rotation = Quaternion.Euler(
-                        0, (float)obj.heading + 180f + 18f, 0);
+                        0, heading + 180f + 18f, 0);
 
-                    Vector3 arcPosition = position + new Vector3(0, -1f, 0);
                     instantiatedObj = Object.Instantiate(
-                        arc, arcPosition, rotation, parent);
+                        arc, position, rotation, parent);
                     break;
 
                 case "Tunnel":
                     rotation = Quaternion.Euler(
-                        90, (float)obj.heading + 90f, 0);
+                        90, heading + 90f, 0);
 
-                    Vector3 tunnelPosition = position + new Vector3(0, -1f, 0);
                     instantiatedObj = Object.Instantiate(
-                        tunnel, tunnelPosition, rotation, parent);
+                        tunnel, position, rotation, parent);
                     break;
 
                 case "Square":
                     rotation = Quaternion.Euler(
-                        0, (float)obj.heading + 180f + 18f, 0);
+                        0, heading + 180f + 18f, 0);
 
-                    Vector3 squarePosition = position + new Vector3(0, -2f - 1f, 0);
+                    Vector3 squarePosition = takeoffFrame.HasValue ? position : position + 2f * Vector3.down;
                     instantiatedObj = Object.Instantiate(
                         square, squarePosition, rotation, parent);
                     break;
@@ -89,39 +107,36 @@ public static class CustomScenario
                     if (obj.rotation == "Clockwise")
                     {
                         rotation = Quaternion.Euler(
-                            180, (float)obj.heading + 18f + 55f, 0);
+                            180, heading + 18f + 55f, 0);
                     }
                     else
                     {
                         rotation = Quaternion.Euler(
-                            0, (float)obj.heading + 18f, 0);
+                            0, heading + 18f, 0);
                     }
 
-                    Vector3 cylinderPosition = position + new Vector3(0, 6f - 1f, 0);
+                    Vector3 cylinderPosition = takeoffFrame.HasValue ? position : position + 6f * Vector3.up;
                     instantiatedObj = Object.Instantiate(
                         cylinder, cylinderPosition, rotation, parent);
                     break;
 
                 case "HTakeoff":
-                    rotation = Quaternion.Euler(0, (float)obj.heading, 0);
+                    rotation = Quaternion.Euler(0, heading, 0);
 
-                    Vector3 hTakeOffPosition = position + new Vector3(0, -1f, 0);
                     instantiatedObj = Object.Instantiate(
-                        circleTakeOff, hTakeOffPosition, rotation, parent);
+                        circleTakeOff, position, rotation, parent);
                     break;
 
                 case "HLand":
-                    rotation = Quaternion.Euler(0, (float)obj.heading, 0);
+                    rotation = Quaternion.Euler(0, heading, 0);
 
-                    Vector3 hLandPosition = position + new Vector3(0, -1f, 0);
                     instantiatedObj = Object.Instantiate(
-                        circleLand, hLandPosition, rotation, parent);
+                        circleLand, position, rotation, parent);
                     break;
 
                 case "Wall":
                     int middleWallCount = obj.width.Value - 2;
-                    float rotationY = (float)obj.heading;
-                    Vector3 basePosition = position + new Vector3(0, 0.5f - 1f, 0);
+                    Vector3 basePosition = takeoffFrame.HasValue ? position : position + 0.5f * Vector3.up;
                     int floorCount = obj.height.Value;
                     int wallCount = 0;
 
@@ -136,7 +151,7 @@ public static class CustomScenario
                     MazeScenario.BuildWall(
                         parent,
                         middleWallCount,
-                        rotationY,
+                        heading,
                         basePosition,
                         floorCount,
                         wallCount + 1,

@@ -37,7 +37,9 @@ public class ScenarioCreatorWindowController : MonoBehaviour
             new List<ScenarioObjectData>();
 
         ConnectionConfig.CustomCoordinateSystem =
-            ConnectionConfig.CoordinateSystem.GPS;
+            ConnectionConfig.SelectedDrone == ConnectionConfig.DroneType.Tello
+                ? ConnectionConfig.CoordinateSystem.Local
+                : ConnectionConfig.CoordinateSystem.GPS;
 
         isCreating = true;
 

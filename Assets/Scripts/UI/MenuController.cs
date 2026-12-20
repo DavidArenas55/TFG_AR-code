@@ -112,7 +112,9 @@ public class MenuController : MonoBehaviour
         if (scenarioCreatorWindowController != null)
             scenarioCreatorWindowController.Closed += OnScenarioCreatorClosed;
 
-        UpdateSelectedCustomScenarioText();
+        if (savedScenariosController != null)
+            savedScenariosController.Closed += ValidatePlay;
+
         ValidatePlay();
     }
     void OnSimulationToggle(bool on)
@@ -189,16 +191,11 @@ public class MenuController : MonoBehaviour
     private void OnScenarioCreatorClosed()
     {
         savedScenariosController.ClearSelection();
-        UpdateSelectedCustomScenarioText();
         ValidatePlay();
     }
     void onSavedScenariosClicked()
     {
         savedScenariosController.Open();
-    }
-    void OnSavedScenariosClosed()
-    {
-        UpdateSelectedCustomScenarioText();
     }
     void OnDroneFlowSelected(bool on)
     {
@@ -309,7 +306,10 @@ public class MenuController : MonoBehaviour
             _ => false
         };
 
-        playButton.interactable = connectionReady && modeSelected && scenarioSelected;
+        var requiredDrone = GetRequiredScenarioDrone();
+        bool compatible = !requiredDrone.HasValue || requiredDrone.Value == ConnectionConfig.SelectedDrone;
+        playButton.interactable = connectionReady && modeSelected && scenarioSelected && compatible;
+        UpdateSelectedCustomScenarioText(requiredDrone, compatible);
     }
     void InvalidateConnect()
     {
@@ -319,6 +319,13 @@ public class MenuController : MonoBehaviour
     }
     void OnPlayClicked()
     {
+        var requiredDrone = GetRequiredScenarioDrone();
+        if (requiredDrone.HasValue && requiredDrone.Value != ConnectionConfig.SelectedDrone)
+        {
+            ValidatePlay();
+            return;
+        }
+
         if (ConnectionConfig.SelectedDrone == ConnectionConfig.DroneType.Tello)
         {
             if (!telloConnectionVerified ||
@@ -368,19 +375,37 @@ public class MenuController : MonoBehaviour
         Debug.Log("CONNECT OK. Cargando GameScene...");
         SceneManager.LoadSceneAsync("GameScene");
     }
-    void UpdateSelectedCustomScenarioText()
+    private static ConnectionConfig.DroneType? GetRequiredScenarioDrone()
+    {
+        if (ConnectionConfig.SelectedScenario != ConnectionConfig.Scenario.Custom)
+            return null;
+
+        return ConnectionConfig.CustomCoordinateSystem == ConnectionConfig.CoordinateSystem.GPS
+            ? ConnectionConfig.DroneType.GPS
+            : ConnectionConfig.DroneType.Tello;
+    }
+
+    void UpdateSelectedCustomScenarioText(ConnectionConfig.DroneType? requiredDrone, bool compatible)
     {
         if (selectedCustomScenarioText == null)
             return;
 
-        if (ConnectionConfig.SelectedScenario == ConnectionConfig.Scenario.Custom &&
-            !string.IsNullOrEmpty(ConnectionConfig.CustomScenarioName))
+        if (requiredDrone.HasValue)
         {
+            string droneName = requiredDrone.Value == ConnectionConfig.DroneType.Tello
+                ? "Tello"
+                : "Dron GPS";
+            string status = compatible
+                ? $"Compatible con {droneName}"
+                : $"<color=#A61B1B>Selecciona {droneName} para jugar</color>";
+
+            selectedCustomScenarioText.enableAutoSizing = true;
             selectedCustomScenarioText.text =
-                "Selected: " + ConnectionConfig.CustomScenarioName;
+                $"{ConnectionConfig.CustomScenarioName}\n<size=65%>{status}</size>";
         }
         else
         {
+            selectedCustomScenarioText.enableAutoSizing = false;
             selectedCustomScenarioText.text = "Selected: None";
         }
     }
