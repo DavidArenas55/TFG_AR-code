@@ -24,13 +24,20 @@ class TelemetryBuffer:
         self.lock = threading.Lock()
         self.pad_status = "Activando detección inferior"
         self.joystick_status = "Iniciando joystick"
+        self.joystick_alerts = deque(maxlen=16)
+        self.joystick_alert_id = 0
         self.joystick_order = (0, 0, 0, 0)
         self.flight_id = 0
         self.takeoff_yaw = 0
 
-    def set_joystick_status(self, status):
+    def set_joystick_status(self, status, *, alert=None):
         with self.lock:
             self.joystick_status = status
+            if alert:
+                self.joystick_alert_id += 1
+                self.joystick_alerts.append({
+                    "id": self.joystick_alert_id, "severity": alert, "message": status
+                })
 
     def set_joystick_order(self, order):
         with self.lock:
@@ -70,6 +77,7 @@ class TelemetryBuffer:
             return {
                 "padStatus": self.pad_status,
                 "joystickStatus": self.joystick_status,
+                "joystickAlerts": list(self.joystick_alerts),
                 "joystickOrder": self.joystick_order,
                 "samples": [sample for sample in self.samples if sample["sequence"] > sequence],
             }

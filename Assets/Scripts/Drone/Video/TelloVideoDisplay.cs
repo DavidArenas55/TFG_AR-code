@@ -62,6 +62,7 @@ public class TelloVideoDisplay : MonoBehaviour
         {
             StopStream();
             Debug.LogError($"Vídeo Tello: {error.Message}", this);
+            UIManager.Instance?.ShowFlightAlert("No se pudo iniciar el vídeo del Tello.", NotificationKind.Error);
         }
     }
 
@@ -70,12 +71,15 @@ public class TelloVideoDisplay : MonoBehaviour
         var interval = new WaitForSecondsRealtime(0.1f);
         double firstFrameDeadline = Time.realtimeSinceStartupAsDouble + 40;
         bool hasFrame = false;
+        bool videoInterrupted = false;
+        double lastFrame = 0;
 
         while (!videoProcess.HasExited)
         {
             if (!hasFrame && Time.realtimeSinceStartupAsDouble >= firstFrameDeadline)
             {
                 Debug.LogError("Vídeo Tello: no se recibió ninguna imagen a tiempo.", this);
+                UIManager.Instance?.ShowFlightAlert("No se recibió vídeo del Tello.", NotificationKind.Error);
                 break;
             }
 
@@ -98,6 +102,8 @@ public class TelloVideoDisplay : MonoBehaviour
             if (request.Status == TaskStatus.RanToCompletion &&
                 frameTexture.LoadImage(request.Result))
             {
+                lastFrame = Time.realtimeSinceStartupAsDouble;
+                videoInterrupted = false;
                 if (!hasFrame)
                 {
                     target.material = null;
@@ -115,6 +121,11 @@ public class TelloVideoDisplay : MonoBehaviour
                 _ = request.Exception;
             }
 
+            if (hasFrame && !videoInterrupted && Time.realtimeSinceStartupAsDouble - lastFrame >= 3)
+            {
+                videoInterrupted = true;
+                UIManager.Instance?.ShowFlightAlert("Vídeo del Tello interrumpido.", NotificationKind.Error);
+            }
             yield return interval;
         }
 
@@ -127,6 +138,7 @@ public class TelloVideoDisplay : MonoBehaviour
                 ? processErrors.Result.Trim()
                 : string.Empty;
             Debug.LogError($"El proceso de vídeo Tello ha terminado. {details}", this);
+            UIManager.Instance?.ShowFlightAlert("El vídeo del Tello se ha detenido.", NotificationKind.Error);
         }
 
         frameLoop = null;

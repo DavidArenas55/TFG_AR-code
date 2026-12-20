@@ -93,6 +93,7 @@ public class ScenarioCreatorController : MonoBehaviour
     private int id = 0;
 
     public event System.Action ScenarioSaved;
+    internal FloatingNotifications Notifications { private get; set; }
 
     private void Start()
     {
@@ -223,11 +224,7 @@ public class ScenarioCreatorController : MonoBehaviour
 
         if (latStr.Contains(".") || lonStr.Contains(".") || altStr.Contains(".") || headStr.Contains("."))
         {
-            if (debugText2 != null)
-            {
-                debugText2.text = "Error: Use coma ',' for decimals in coordinates, not points '.'.\nExample: 41,215";
-                debugText2.color = Color.red;
-            }
+            Notifications?.Show("Error: Use coma ',' for decimals in coordinates, not points '.'.\nExample: 41,215", NotificationKind.Error);
             return false;
         }
         return true;
@@ -238,49 +235,45 @@ public class ScenarioCreatorController : MonoBehaviour
 
         if (objectType == "Unknown")
         {
-            if (debugText2 != null)
-            {
-                debugText2.text = "Error: You must select a Game Object first.";
-                debugText2.color = Color.red;
-            }
+            Notifications?.Show("Error: You must select a Game Object first.", NotificationKind.Error);
             return;
         }
 
         if (latitudeInputField.interactable && string.IsNullOrWhiteSpace(latitudeInputField.text))
         {
-            if (debugText2 != null) { debugText2.text = "Error: The 'Latitude' field is obligatory."; debugText2.color = Color.red; }
+            Notifications?.Show("Error: The 'Latitude' field is obligatory.", NotificationKind.Error);
             return;
         }
         if (longitudeInputField.interactable && string.IsNullOrWhiteSpace(longitudeInputField.text))
         {
-            if (debugText2 != null) { debugText2.text = "Error: The 'Longitude' field is obligatory."; debugText2.color = Color.red; }
+            Notifications?.Show("Error: The 'Longitude' field is obligatory.", NotificationKind.Error);
             return;
         }
         if (altitudeInputField.interactable && string.IsNullOrWhiteSpace(altitudeInputField.text))
         {
-            if (debugText2 != null) { debugText2.text = "Error: The 'Altitude' field is obligatory."; debugText2.color = Color.red; }
+            Notifications?.Show("Error: The 'Altitude' field is obligatory.", NotificationKind.Error);
             return;
         }
         if (headingInputField.interactable && string.IsNullOrWhiteSpace(headingInputField.text))
         {
-            if (debugText2 != null) { debugText2.text = "Error: The 'Heading' field is obligatory."; debugText2.color = Color.red; }
+            Notifications?.Show("Error: The 'Heading' field is obligatory.", NotificationKind.Error);
             return;
         }
 
         // Comprobar campos opcionales específicos de ciertos objetos
         if (widthInputField.interactable && string.IsNullOrWhiteSpace(widthInputField.text))
         {
-            if (debugText2 != null) { debugText2.text = "Error: The 'Width' field is obligatory for this object."; debugText2.color = Color.red; }
+            Notifications?.Show("Error: The 'Width' field is obligatory for this object.", NotificationKind.Error);
             return;
         }
         if (heightInputField.interactable && string.IsNullOrWhiteSpace(heightInputField.text))
         {
-            if (debugText2 != null) { debugText2.text = "Error: The 'Height' field is obligatory for this object."; debugText2.color = Color.red; }
+            Notifications?.Show("Error: The 'Height' field is obligatory for this object.", NotificationKind.Error);
             return;
         }
         if (numberOfGemsInputField.interactable && string.IsNullOrWhiteSpace(numberOfGemsInputField.text))
         {
-            if (debugText2 != null) { debugText2.text = "Error: Enter the number of gems."; debugText2.color = Color.red; }
+            Notifications?.Show("Error: Enter the number of gems.", NotificationKind.Error);
             return;
         }
 
@@ -293,12 +286,12 @@ public class ScenarioCreatorController : MonoBehaviour
         {
             if (!double.TryParse(latitudeInputField.text, out lat))
             {
-                if (debugText2 != null) { debugText2.text = "Error: 'Latitude' contains letters o characters that are not valid."; debugText2.color = Color.red; }
+                Notifications?.Show("Error: 'Latitude' contains letters o characters that are not valid.", NotificationKind.Error);
                 return;
             }
             if (!isLocal && (lat < -90 || lat > 90))
             {
-                if (debugText2 != null) { debugText2.text = "Error: 'Latitude' must be a value between -90 and 90."; debugText2.color = Color.red; }
+                Notifications?.Show("Error: 'Latitude' must be a value between -90 and 90.", NotificationKind.Error);
                 return;
             }
         }
@@ -307,12 +300,12 @@ public class ScenarioCreatorController : MonoBehaviour
         {
             if (!double.TryParse(longitudeInputField.text, out lon))
             {
-                if (debugText2 != null) { debugText2.text = "Error: 'Longitude' contains letters o characters that are not valid."; debugText2.color = Color.red; }
+                Notifications?.Show("Error: 'Longitude' contains letters o characters that are not valid.", NotificationKind.Error);
                 return;
             }
             if (!isLocal && (lon < -180 || lon > 180))
             {
-                if (debugText2 != null) { debugText2.text = "Error: 'Longitude' must be a value between -180 and 180."; debugText2.color = Color.red; }
+                Notifications?.Show("Error: 'Longitude' must be a value between -180 and 180.", NotificationKind.Error);
                 return;
             }
         }
@@ -321,12 +314,12 @@ public class ScenarioCreatorController : MonoBehaviour
         {
             if (!double.TryParse(altitudeInputField.text, out alt))
             {
-                if (debugText2 != null) { debugText2.text = "Error: 'Altitude' contains letters o characters that are not valid."; debugText2.color = Color.red; }
+                Notifications?.Show("Error: 'Altitude' contains letters o characters that are not valid.", NotificationKind.Error);
                 return;
             }
             if (alt > 15)
             {
-                if (debugText2 != null) { debugText2.text = "Error: 'Altitude'  cannot be more than 15 meters."; debugText2.color = Color.red; }
+                Notifications?.Show("Error: 'Altitude'  cannot be more than 15 meters.", NotificationKind.Error);
                 return;
             }
         }
@@ -335,7 +328,7 @@ public class ScenarioCreatorController : MonoBehaviour
         {
             if (!double.TryParse(headingInputField.text, out heading))
             {
-                if (debugText2 != null) { debugText2.text = "Error: 'Heading' contains letters o characters that are not valid."; debugText2.color = Color.red; }
+                Notifications?.Show("Error: 'Heading' contains letters o characters that are not valid.", NotificationKind.Error);
                 return;
             }
         }
@@ -345,21 +338,13 @@ public class ScenarioCreatorController : MonoBehaviour
         {
             if (!float.TryParse(diameterInputField.text, out float d))
             {
-                if (debugText2 != null)
-                {
-                    debugText2.text = "Error: 'Diameter' must be a valid number.";
-                    debugText2.color = Color.red;
-                }
+                Notifications?.Show("Error: 'Diameter' must be a valid number.", NotificationKind.Error);
                 return;
             }
 
             if (d <= 0)
             {
-                if (debugText2 != null)
-                {
-                    debugText2.text = "Error: 'Diameter' must be greater than 0.";
-                    debugText2.color = Color.red;
-                }
+                Notifications?.Show("Error: 'Diameter' must be greater than 0.", NotificationKind.Error);
                 return;
             }
 
@@ -371,7 +356,7 @@ public class ScenarioCreatorController : MonoBehaviour
         {
             if (!int.TryParse(widthInputField.text, out int w))
             {
-                if (debugText2 != null) { debugText2.text = "Error: 'Width' must be a valid integer number (no letters)."; debugText2.color = Color.red; }
+                Notifications?.Show("Error: 'Width' must be a valid integer number (no letters).", NotificationKind.Error);
                 return;
             }
             width = w;
@@ -382,12 +367,12 @@ public class ScenarioCreatorController : MonoBehaviour
         {
             if (!int.TryParse(heightInputField.text, out int h))
             {
-                if (debugText2 != null) { debugText2.text = "Error: 'Height' must be a valid integer number (no letters)."; debugText2.color = Color.red; }
+                Notifications?.Show("Error: 'Height' must be a valid integer number (no letters).", NotificationKind.Error);
                 return;
             }
             if (objectType == "Wall" && h > 15)
             {
-                if (debugText2 != null) { debugText2.text = "Error: The 'Height' (wall's height) cannot be over 15 meters."; debugText2.color = Color.red; }
+                Notifications?.Show("Error: The 'Height' (wall's height) cannot be over 15 meters.", NotificationKind.Error);
                 return;
             }
             height = h;
@@ -412,17 +397,13 @@ public class ScenarioCreatorController : MonoBehaviour
         {
             if (!int.TryParse(numberOfGemsInputField.text, out int nGems))
             {
-                if (debugText2 != null) { debugText2.text = "Error: The number of gems must be a numeric value."; debugText2.color = Color.red; }
+                Notifications?.Show("Error: The number of gems must be a numeric value.", NotificationKind.Error);
                 return;
             }
 
             if (nGems > 50)
             {
-                if (debugText2 != null)
-                {
-                    debugText2.text = "Error: The maximum number of random gems is 50.";
-                    debugText2.color = Color.red;
-                }
+                Notifications?.Show("Error: The maximum number of random gems is 50.", NotificationKind.Error);
                 return;
             }
             numOfGems = nGems;
@@ -446,12 +427,8 @@ public class ScenarioCreatorController : MonoBehaviour
                 if (obj.type == "Wall") wallCount++;
             }
 
-            if (wallCount >= 15 && debugText2 != null)
-            {
-                debugText2.text = "";
-                debugText2.text = "Warning: Limit of 15 geofences of walls exceeded.";
-                debugText2.color = Color.yellow;
-            }
+            if (wallCount >= 15)
+                Notifications?.Show("Limit of 15 geofences of walls exceeded.", NotificationKind.Warning);
         }
 
         AddGameObjectToList(id, objectType, lat, lon, alt, heading, diameter, width, height, rotation, isScoreTarget, isCircuitTarget, isEndGameObject, isGemsRandomPosition, numOfGems, isStopwatchObject, destMethod);
@@ -548,11 +525,7 @@ public class ScenarioCreatorController : MonoBehaviour
     {
         if (selectedItemId == -1)
         {
-            if (debugText2 != null)
-            {
-                debugText2.text = "Error: Click on an object of the list below to eliminate it first.";
-                debugText2.color = Color.red;
-            }
+            Notifications?.Show("Error: Click on an object of the list below to eliminate it first.", NotificationKind.Error);
             return;
         }
 
@@ -563,11 +536,7 @@ public class ScenarioCreatorController : MonoBehaviour
         // lo que automáticamente cerrará el hueco de los id lógicos
         RefreshListUI();
 
-        if (debugText2 != null)
-        {
-            debugText2.text = "Object eliminated correctly.";
-            debugText2.color = Color.green;
-        }
+        Notifications?.Show("Object eliminated correctly.", NotificationKind.Success);
     }
     string GetSelectedObjectType()
     {
@@ -597,11 +566,7 @@ public class ScenarioCreatorController : MonoBehaviour
 
         if (string.IsNullOrWhiteSpace(scenarioName))
         {
-            if (debugText2 != null)
-            {
-                debugText2.text = "Error: The 'Scenario Name' field is obligatory.";
-                debugText2.color = Color.red;
-            }
+            Notifications?.Show("Error: The 'Scenario Name' field is obligatory.", NotificationKind.Error);
             return;
         }
 
@@ -647,16 +612,13 @@ public class ScenarioCreatorController : MonoBehaviour
             hasStopwatch,
             hasCountdown,
             countdownTime,
-            ConnectionConfig.CustomCoordinateSystem
+            ConnectionConfig.CustomCoordinateSystem,
+            out string saveError
         );
 
         if (!saved)
         {
-            if (debugText2 != null)
-            {
-                debugText2.text = "Error: A scenario with this name already exists.";
-                debugText2.color = Color.red;
-            }
+            Notifications?.Show(saveError, NotificationKind.Error);
             return;
         }
 
@@ -671,6 +633,7 @@ public class ScenarioCreatorController : MonoBehaviour
         // Confirmar la creación sin recuperar el escenario anterior.
         scenarioCreatorWindowController.ConfirmSaved();
 
+        Notifications?.Show($"Scenario saved: {scenarioName}", NotificationKind.Success);
         ScenarioSaved?.Invoke();
     }
     void DeselectAllExcluding(string groupType, Toggle activeToggle)
@@ -923,12 +886,7 @@ public class ScenarioCreatorController : MonoBehaviour
 
             localToggle.SetIsOnWithoutNotify(UsesCartesianCoordinates);
 
-            if (debugText2 != null)
-            {
-                debugText2.text =
-                    "You cannot change the coordinate system after adding objects.";
-                debugText2.color = Color.red;
-            }
+            Notifications?.Show("You cannot change the coordinate system after adding objects.", NotificationKind.Error);
 
             return;
         }

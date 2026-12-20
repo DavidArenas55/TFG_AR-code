@@ -13,9 +13,21 @@ public class MenuController : MonoBehaviour
     public Toggle simulationToggle;
     public Toggle productionToggle;
     public Toggle telloToggle;
+    [SerializeField] private Text droneSelectionTitle;
+    [SerializeField] private Image droneIconStyle;
+    private Toggle gpsDroneToggle;
+    private Text simulationLabel;
+    private Color simulationLabelColor;
     public InputField comInputField;
     public Text debugText;
     public Button connectButton; public Button playButton;
+
+    [Header("Settings Style")]
+    [SerializeField] private Image menuBackground;
+    [SerializeField] private Image settingsFrameStyle;
+    [SerializeField] private Image settingsPanelStyle;
+    [SerializeField] private Text settingsTextStyle;
+    [SerializeField] private Sprite settingsGear;
 
     [Header("Scenario Creator")]
     public Button CreateScenarioButton;
@@ -50,11 +62,27 @@ public class MenuController : MonoBehaviour
 
     [Header("Scenarios")]
     public Toggle droneFlowToggle; public Dropdown droneFlowDropdown; public Toggle circuitToggle; public Toggle easyToggle; public Toggle hardToggle; public Toggle searchToggle;
+    [SerializeField] private Image[] scenarioCardBackgrounds;
+    [SerializeField] private Image[] scenarioCardPreviews;
+
+    private static readonly ConnectionConfig.Scenario[] PresetScenarios =
+    {
+        ConnectionConfig.Scenario.DroneFlow,
+        ConnectionConfig.Scenario.Circuit,
+        ConnectionConfig.Scenario.Easy,
+        ConnectionConfig.Scenario.Hard,
+        ConnectionConfig.Scenario.Search
+    };
+    private Toggle[] presetToggles;
+    private ScenarioCardHighlight[] presetHighlights;
 
     [Header("Connection Status")]
     public GameObject connectionYESImage; 
     public GameObject connectionNOImage;
-    private bool telloConnectionVerified;
+    private MenuSettingsPage settingsPage;
+    private FloatingNotifications notifications;
+    private PlayLoadingIndicator playLoading;
+    private bool connectionBusy;
     private GameObject selectedListItem = null;
     private int selectedItemId = -1;
     private Color normalColor = new Color(1f, 1f, 1f, 0f); // Transparente
@@ -62,49 +90,27 @@ public class MenuController : MonoBehaviour
 
     void Start()
     {
-        if (ConnectionConfig.SelectedDrone == ConnectionConfig.DroneType.Tello)
-        {
-            telloToggle.SetIsOnWithoutNotify(true);
-            simulationToggle.SetIsOnWithoutNotify(false);
-            productionToggle.SetIsOnWithoutNotify(false);
-        }
-        else
-        {
-            telloToggle.SetIsOnWithoutNotify(false);
-
-            bool isProduction =
-                ConnectionConfig.SelectedMode == ConnectionConfig.Mode.Production;
-
-            productionToggle.SetIsOnWithoutNotify(isProduction);
-            simulationToggle.SetIsOnWithoutNotify(!isProduction);
-        }
-
         comInputField.text = ConnectionConfig.ComPort;
-        comInputField.interactable = productionToggle.isOn;
-        connectButton.interactable =
-            ConnectionConfig.SelectedDrone == ConnectionConfig.DroneType.GPS || ConnectionConfig.SelectedDrone == ConnectionConfig.DroneType.Tello;
+        SetupDroneSelection();
+        UpdateFlightSelectors();
 
-        droneFlowToggle.isOn = false;
-        circuitToggle.isOn = false;
-        easyToggle.isOn = false;
-        hardToggle.isOn = false;
-        searchToggle.isOn = false;
-        //Comentamos estas dos lineas para mantener es escenario carrgado
-        //ConnectionConfig.SelectedScenario = ConnectionConfig.Scenario.None;
-        //ConnectionConfig.ConnectRequested = false;
+        notifications = FloatingNotifications.Create(menuBackground.canvas, settingsPanelStyle.sprite,
+            settingsTextStyle.font, settingsTextStyle.color);
+        savedScenariosController.Notifications = notifications;
+        scenarioCreatorWindowController.scenarioCreatorController.Notifications = notifications;
+        playLoading = playButton.gameObject.AddComponent<PlayLoadingIndicator>();
+        playLoading.Initialize(playButton.GetComponentInChildren<Text>(), playButton.transform.GetChild(0).GetComponent<Image>());
+        settingsPage = new MenuSettingsPage(this, menuBackground, settingsFrameStyle, settingsPanelStyle,
+            settingsTextStyle, settingsGear, notifications);
 
-        simulationToggle.onValueChanged.AddListener(OnSimulationToggle);
-        productionToggle.onValueChanged.AddListener(OnProductionToggle);
-        telloToggle.onValueChanged.AddListener(OnTelloToggle);
-        connectButton.onClick.AddListener(OnConnectClicked);
+        simulationToggle.onValueChanged.AddListener(on => SelectFlightMode(on, ConnectionConfig.Mode.Simulation));
+        productionToggle.onValueChanged.AddListener(on => SelectFlightMode(on, ConnectionConfig.Mode.Production));
+        telloToggle.onValueChanged.AddListener(on => SelectDrone(on, ConnectionConfig.DroneType.Tello));
+        gpsDroneToggle.onValueChanged.AddListener(on => SelectDrone(on, ConnectionConfig.DroneType.GPS));
         playButton.onClick.AddListener(OnPlayClicked);
 
-        droneFlowDropdown.gameObject.SetActive(false);
-        circuitToggle.onValueChanged.AddListener((val) => { OnCircuitSelected(val); if (val) HideDroneDropdown(); });
-        easyToggle.onValueChanged.AddListener((val) => { OnEasySelected(val); if (val) HideDroneDropdown(); });
-        hardToggle.onValueChanged.AddListener((val) => { OnHardSelected(val); if (val) HideDroneDropdown(); });
-        searchToggle.onValueChanged.AddListener((val) => { OnSearchSelected(val); if (val) HideDroneDropdown(); });
-        droneFlowToggle.onValueChanged.AddListener(OnDroneFlowSelected);
+        SetupPresetCards();
+        droneFlowDropdown.SetValueWithoutNotify(ConnectionConfig.DroneFlowLevel);
 
         CreateScenarioButton.onClick.AddListener(OnCreateScenarioClicked);
         SavedSenariosButton.onClick.AddListener(onSavedScenariosClicked);
@@ -115,78 +121,86 @@ public class MenuController : MonoBehaviour
         if (savedScenariosController != null)
             savedScenariosController.Closed += ValidatePlay;
 
-        ValidatePlay();
-    }
-    void OnSimulationToggle(bool on)
-    {
-        if (!on)
-        {
-            if (!productionToggle.isOn && !telloToggle.isOn)
-                simulationToggle.SetIsOnWithoutNotify(true);
-
-            return;
-        }
-
-        productionToggle.SetIsOnWithoutNotify(false);
-        telloToggle.SetIsOnWithoutNotify(false);
-
-        ConnectionConfig.SelectedDrone = ConnectionConfig.DroneType.GPS;
-        ConnectionConfig.SelectedMode = ConnectionConfig.Mode.Simulation;
-
-        comInputField.interactable = false;
-        connectButton.interactable = true;
-
         InvalidateConnect();
         ValidatePlay();
     }
-    void OnProductionToggle(bool on)
+    private void SetupDroneSelection()
     {
-        if (!on)
-        {
-            if (!simulationToggle.isOn && !telloToggle.isOn)
-                productionToggle.SetIsOnWithoutNotify(true);
+        simulationLabel = simulationToggle.GetComponentInChildren<Text>();
+        simulationLabelColor = simulationLabel.color;
+        gpsDroneToggle = Instantiate(telloToggle, telloToggle.transform.parent, false);
+        gpsDroneToggle.transform.SetSiblingIndex(telloToggle.transform.GetSiblingIndex() + 1);
+        gpsDroneToggle.name = "GpsDroneToggle";
+        gpsDroneToggle.onValueChanged = new Toggle.ToggleEvent();
+        var rect = (RectTransform)gpsDroneToggle.transform;
+        rect.anchoredPosition += new Vector2(0, 130f);
 
-            return;
+        Text label = gpsDroneToggle.GetComponentInChildren<Text>();
+        label.text = "Dron GPS";
+        label.rectTransform.sizeDelta += new Vector2(250f, 0);
+        label.rectTransform.anchoredPosition += new Vector2(125f, 0);
+
+        Image icon = Instantiate(droneIconStyle, droneSelectionTitle.transform, false);
+        icon.name = "Drone selector icon";
+        icon.color = new Color32(38, 38, 38, 255);
+        icon.raycastTarget = false;
+        var iconRect = icon.rectTransform;
+        iconRect.anchorMin = iconRect.anchorMax = new Vector2(1f, .5f);
+        iconRect.sizeDelta = new Vector2(78f, 78f);
+        iconRect.anchoredPosition = new Vector2(-32f, 18f);
+    }
+
+    private void SelectDrone(bool on, ConnectionConfig.DroneType drone)
+    {
+        if (on && drone != ConnectionConfig.SelectedDrone)
+        {
+            ConnectionConfig.SelectedDrone = drone;
+            if (drone == ConnectionConfig.DroneType.Tello)
+                ConnectionConfig.SelectedMode = ConnectionConfig.Mode.Production;
+
+            InvalidateConnect();
         }
 
-        simulationToggle.SetIsOnWithoutNotify(false);
-        telloToggle.SetIsOnWithoutNotify(false);
-
-        ConnectionConfig.SelectedDrone = ConnectionConfig.DroneType.GPS;
-        ConnectionConfig.SelectedMode = ConnectionConfig.Mode.Production;
-
-        comInputField.interactable = true;
-        connectButton.interactable = true;
-
-        InvalidateConnect();
+        UpdateFlightSelectors();
         ValidatePlay();
     }
-    void OnTelloToggle(bool on)
-    {
-        if (!on)
-        {
-            if (!simulationToggle.isOn && !productionToggle.isOn)
-                telloToggle.SetIsOnWithoutNotify(true);
 
-            return;
+    private void SelectFlightMode(bool on, ConnectionConfig.Mode mode)
+    {
+        if (on && ConnectionConfig.SelectedDrone == ConnectionConfig.DroneType.GPS &&
+            mode != ConnectionConfig.SelectedMode)
+        {
+            ConnectionConfig.SelectedMode = mode;
+            InvalidateConnect();
         }
 
-        simulationToggle.SetIsOnWithoutNotify(false);
-        productionToggle.SetIsOnWithoutNotify(false);
-
-        ConnectionConfig.SelectedDrone = ConnectionConfig.DroneType.Tello;
-
-        comInputField.interactable = false;
-
-        // La conexión Tello todavía no está implementada.
-        InvalidateConnect();
-        connectButton.interactable = true;
-
+        UpdateFlightSelectors();
         ValidatePlay();
     }
+
+    private void UpdateFlightSelectors()
+    {
+        bool isTello = ConnectionConfig.SelectedDrone == ConnectionConfig.DroneType.Tello;
+        if (isTello)
+            ConnectionConfig.SelectedMode = ConnectionConfig.Mode.Production;
+
+        bool isProduction = ConnectionConfig.SelectedMode == ConnectionConfig.Mode.Production;
+        gpsDroneToggle.SetIsOnWithoutNotify(!isTello);
+        telloToggle.SetIsOnWithoutNotify(isTello);
+        simulationToggle.SetIsOnWithoutNotify(!isProduction);
+        productionToggle.SetIsOnWithoutNotify(isProduction);
+        simulationToggle.interactable = !connectionBusy && !isTello;
+        simulationLabel.color = isTello ? (Color)new Color32(114, 116, 128, 255) : simulationLabelColor;
+        productionToggle.interactable = !connectionBusy;
+        gpsDroneToggle.interactable = !connectionBusy;
+        telloToggle.interactable = !connectionBusy;
+        comInputField.interactable = !connectionBusy && !isTello && isProduction;
+    }
+
     void OnCreateScenarioClicked()
     {
         scenarioCreatorWindowController.Open();
+        ValidatePlay();
     }
     private void OnScenarioCreatorClosed()
     {
@@ -196,185 +210,261 @@ public class MenuController : MonoBehaviour
     void onSavedScenariosClicked()
     {
         savedScenariosController.Open();
-    }
-    void OnDroneFlowSelected(bool on)
-    {
-        if (!on) return;
-        circuitToggle.isOn = false; easyToggle.isOn = false; hardToggle.isOn = false; searchToggle.isOn = false;
-        droneFlowDropdown.gameObject.SetActive(true);
-        ConnectionConfig.SelectedScenario = ConnectionConfig.Scenario.DroneFlow;
         ValidatePlay();
     }
-    void HideDroneDropdown()
+    private void SetupPresetCards()
     {
-        droneFlowDropdown.gameObject.SetActive(false);
-    }
-    void OnCircuitSelected(bool on)
-    {
-        if (!on) return;
-        droneFlowToggle.isOn = false; easyToggle.isOn = false; hardToggle.isOn = false; searchToggle.isOn = false;
-        ConnectionConfig.SelectedScenario = ConnectionConfig.Scenario.Circuit;
-        ValidatePlay();
-    }
-    void OnEasySelected(bool on)
-    {
-        if (!on) return;
-        droneFlowToggle.isOn = false; circuitToggle.isOn = false; hardToggle.isOn = false; searchToggle.isOn = false;
-        ConnectionConfig.SelectedScenario = ConnectionConfig.Scenario.Easy;
-        ValidatePlay();
-    }
-    void OnHardSelected(bool on)
-    {
-        if (!on) return;
-        droneFlowToggle.isOn = false; circuitToggle.isOn = false; easyToggle.isOn = false; searchToggle.isOn = false;
-        ConnectionConfig.SelectedScenario = ConnectionConfig.Scenario.Hard;
-        ValidatePlay();
-    }
-    void OnSearchSelected(bool on)
-    {
-        if (!on) return;
-        droneFlowToggle.isOn = false; circuitToggle.isOn = false; easyToggle.isOn = false; hardToggle.isOn = false;
-        ConnectionConfig.SelectedScenario = ConnectionConfig.Scenario.Search;
-        ValidatePlay();
-    }
-    void OnConnectClicked()
-    {
-        if (ConnectionConfig.SelectedDrone == ConnectionConfig.DroneType.Tello)
+        presetToggles = new[] { droneFlowToggle, circuitToggle, easyToggle, hardToggle, searchToggle };
+        presetHighlights = new ScenarioCardHighlight[presetToggles.Length];
+        for (int i = 0; i < presetToggles.Length; i++)
         {
-            ConnectTello();
-            return;
+            Toggle toggle = presetToggles[i];
+            var scenario = PresetScenarios[i];
+            toggle.onValueChanged.AddListener(selected =>
+            {
+                if (selected)
+                    ConnectionConfig.SelectedScenario = scenario;
+
+                ValidatePlay();
+            });
+
+            Image background = scenarioCardBackgrounds[i];
+            Image preview = scenarioCardPreviews[i];
+            RectTransform card = background.rectTransform;
+            card.SetParent(preview.transform.parent, true);
+            preview.rectTransform.SetParent(card, true);
+            toggle.GetComponentInChildren<Text>().rectTransform.SetParent(card, true);
+
+            // Conserva el Toggle y su evento, pero usa toda la tarjeta como área de clic.
+            toggle.targetGraphic.gameObject.SetActive(false);
+            toggle.graphic = null;
+            var hitArea = toggle.gameObject.AddComponent<Image>();
+            hitArea.color = Color.clear;
+            hitArea.canvasRenderer.cullTransparentMesh = false;
+            toggle.targetGraphic = hitArea;
+            toggle.transition = Selectable.Transition.None;
+            SetCardBounds((RectTransform)toggle.transform, card, Vector2.zero, Vector2.one);
+
+            var highlight = background.gameObject.AddComponent<ScenarioCardHighlight>();
+            highlight.Initialize(toggle);
+            presetHighlights[i] = highlight;
         }
 
-        if (ConnectionConfig.SelectedDrone != ConnectionConfig.DroneType.GPS)
+        SetCardBounds((RectTransform)droneFlowDropdown.transform, scenarioCardBackgrounds[0].rectTransform,
+            new Vector2(.08f, .79f), new Vector2(.92f, .95f));
+    }
+
+    private static void SetCardBounds(RectTransform control, RectTransform card, Vector2 min, Vector2 max)
+    {
+        control.SetParent(card, false);
+        control.anchorMin = min;
+        control.anchorMax = max;
+        control.offsetMin = Vector2.zero;
+        control.offsetMax = Vector2.zero;
+    }
+
+    private void UpdatePresetCards()
+    {
+        for (int i = 0; i < presetToggles.Length; i++)
+        {
+            bool selected = ConnectionConfig.SelectedScenario == PresetScenarios[i];
+            presetToggles[i].SetIsOnWithoutNotify(selected);
+            presetHighlights[i].Refresh();
+        }
+
+        droneFlowDropdown.gameObject.SetActive(ConnectionConfig.SelectedScenario == ConnectionConfig.Scenario.DroneFlow);
+    }
+    internal async void RunDiagnostic(ConnectionConfig.DroneType drone, ConnectionConfig.Mode mode, string port)
+    {
+        if (connectionBusy)
             return;
 
-        InvalidateConnect();
+        SetConnectionBusy(true);
+        settingsPage.ShowDiagnosticStatus("Checking connection…", new Color32(52, 59, 69, 255), verified: false);
+        try
+        {
+            bool verified;
+            string message;
+            if (drone == ConnectionConfig.DroneType.Tello)
+            {
+                (verified, message) = await CheckTelloAsync();
+            }
+            else
+            {
+                verified = DroneConnectionManager.CheckLink(mode, port.Trim().ToUpperInvariant(), out string error);
+                message = verified
+                    ? (mode == ConnectionConfig.Mode.Production ? "COM port format verified." : "Simulator link verified.")
+                    : error;
+            }
 
-        if (DroneConnectionManager.Instance == null)
+            if (this != null && isActiveAndEnabled)
+            {
+                settingsPage.ShowDiagnosticStatus(message, verified ? (Color)new Color32(24, 107, 47, 255) : Color.red, verified);
+                notifications.Show(message, verified ? NotificationKind.Success : NotificationKind.Error);
+            }
+        }
+        finally
+        {
+            if (this != null && isActiveAndEnabled)
+                SetConnectionBusy(false);
+        }
+    }
+
+    async void OnPlayClicked()
+    {
+        if (connectionBusy || !CanStartGame())
+            return;
+
+        SetConnectionBusy(true);
+        playLoading.SetVisible(true);
+        bool loadingScene = false;
+        try
+        {
+            InvalidateConnect();
+            bool isTello = ConnectionConfig.SelectedDrone == ConnectionConfig.DroneType.Tello;
+            bool verified;
+            if (isTello)
+            {
+                SetConnectionStatus("Conectando con Tello…", new Color32(52, 59, 69, 255));
+                var (telloVerified, message) = await CheckTelloAsync();
+                if (this == null || !isActiveAndEnabled)
+                    return;
+
+                verified = telloVerified;
+                if (!verified)
+                    ShowPlayError(message);
+            }
+            else
+            {
+                verified = await VerifyGpsConnection();
+            }
+            if (this == null || !isActiveAndEnabled || !verified || !CanStartGame())
+                return;
+
+            if (!isTello)
+            {
+                var manager = DroneConnectionManager.Instance;
+                bool connected = await manager.ConnectAsync();
+                if (this == null || !isActiveAndEnabled)
+                    return;
+                if (!connected)
+                {
+                    Debug.LogError("CONNECT falló al iniciar la conexión real: " + manager.LastError);
+                    ConnectionConfig.ConnectRequested = false;
+                    ShowPlayError("Error connecting: " + manager.LastError);
+                    return;
+                }
+            }
+
+            if (ConnectionConfig.SelectedScenario == ConnectionConfig.Scenario.DroneFlow && droneFlowDropdown != null)
+                ConnectionConfig.DroneFlowLevel = droneFlowDropdown.value;
+
+            loadingScene = SceneManager.LoadSceneAsync("GameScene") != null;
+            if (!loadingScene)
+                ShowPlayError("Game scene could not be opened.");
+        }
+        catch (System.Exception error)
+        {
+            if (this != null && isActiveAndEnabled)
+            {
+                ShowPlayError("Error: " + error.Message);
+                Debug.LogException(error, this);
+            }
+        }
+        finally
+        {
+            if (this != null && isActiveAndEnabled && !loadingScene)
+            {
+                playLoading.SetVisible(false);
+                SetConnectionBusy(false);
+            }
+        }
+    }
+
+    private async Task<bool> VerifyGpsConnection()
+    {
+        var manager = DroneConnectionManager.Instance;
+        if (manager == null)
         {
             Debug.LogError("No existe DroneConnectionManager en la escena inicial.");
-            return;
+            ShowPlayError("Connection manager unavailable.");
+            return false;
         }
 
-        // Validación de COM solo en producción
         if (ConnectionConfig.SelectedMode == ConnectionConfig.Mode.Production)
+            ConnectionConfig.ComPort = comInputField.text.Trim().ToUpperInvariant();
+
+        bool verified = await manager.VerifyAsync(ConnectionConfig.SelectedMode, ConnectionConfig.ComPort);
+        if (this == null || !isActiveAndEnabled)
+            return false;
+
+        if (!verified)
         {
-            string port = comInputField.text.Trim().ToUpper();
-            ConnectionConfig.ComPort = port;
+            Debug.LogError("CONNECT falló: " + manager.LastError);
+            ShowPlayError("Error: " + manager.LastError);
+            return false;
         }
 
-        // Intento real de conexión. En producción solo se valida el formato del puerto COM, no se abre el canal MAVLink todavía.
-        bool ok = DroneConnectionManager.Instance.Verify(ConnectionConfig.SelectedMode, ConnectionConfig.ComPort);
-
-        if (!ok)
-        {
-            Debug.LogError("CONNECT falló: " + DroneConnectionManager.Instance.LastError);
-            debugText.text = "Error: " + DroneConnectionManager.Instance.LastError;
-            debugText.color = Color.red;
-            return;
-        }
-
-        connectionYESImage.SetActive(true);
-        debugText.text = "Verification successful. You can click on PLAY.";
-        debugText.color = Color.green;
-        // Conectado OK => habilitar play
         ConnectionConfig.ConnectRequested = true;
-        ValidatePlay();
-
-        if (ConnectionConfig.SelectedMode == ConnectionConfig.Mode.Simulation)
-        {
-            Debug.Log("VERIFY OK: Simulación (SITL)");
-        }
-        else
-        {
-            Debug.Log("VERIFY OK: Producción | " + ConnectionConfig.ComPort);
-        }
+        SetConnectionStatus("Connection verified.", new Color32(24, 107, 47, 255));
+        return true;
     }
+
+    private bool CanStartGame()
+    {
+        bool modeSelected = simulationToggle.isOn || productionToggle.isOn || telloToggle.isOn;
+        var requiredDrone = GetRequiredScenarioDrone();
+        return modeSelected && ConnectionConfig.SelectedScenario != ConnectionConfig.Scenario.None &&
+            (!requiredDrone.HasValue || requiredDrone.Value == ConnectionConfig.SelectedDrone);
+    }
+
     void ValidatePlay()
     {
-        bool modeSelected = simulationToggle.isOn ||
-                            productionToggle.isOn ||
-                            telloToggle.isOn;
-
-        bool scenarioSelected =
-            ConnectionConfig.SelectedScenario != ConnectionConfig.Scenario.None;
-
-        bool connectionReady = ConnectionConfig.SelectedDrone switch
-        {
-            ConnectionConfig.DroneType.GPS => ConnectionConfig.ConnectRequested,
-            ConnectionConfig.DroneType.Tello => telloConnectionVerified,
-            _ => false
-        };
-
         var requiredDrone = GetRequiredScenarioDrone();
         bool compatible = !requiredDrone.HasValue || requiredDrone.Value == ConnectionConfig.SelectedDrone;
-        playButton.interactable = connectionReady && modeSelected && scenarioSelected && compatible;
+        playButton.interactable = !connectionBusy && CanStartGame();
         UpdateSelectedCustomScenarioText(requiredDrone, compatible);
+        UpdatePresetCards();
+        bool scenarioWindowOpen = scenarioCreatorWindowController.createScenarioWindow.activeSelf ||
+                                  savedScenariosController.savedScenariosWindow.activeSelf;
+        if (!settingsPage.IsOpen)
+            gpsDroneToggle.gameObject.SetActive(!scenarioWindowOpen);
+        settingsPage.SetEntryVisible(!scenarioWindowOpen);
     }
+
     void InvalidateConnect()
     {
         ConnectionConfig.ConnectRequested = false;
-        telloConnectionVerified = false;
-        playButton.interactable = false;
+        SetConnectionStatus("", new Color32(52, 59, 69, 255));
     }
-    void OnPlayClicked()
+
+    private void SetConnectionStatus(string message, Color color)
     {
-        var requiredDrone = GetRequiredScenarioDrone();
-        if (requiredDrone.HasValue && requiredDrone.Value != ConnectionConfig.SelectedDrone)
-        {
-            ValidatePlay();
-            return;
-        }
-
-        if (ConnectionConfig.SelectedDrone == ConnectionConfig.DroneType.Tello)
-        {
-            if (!telloConnectionVerified ||
-                ConnectionConfig.SelectedScenario == ConnectionConfig.Scenario.None)
-                return;
-
-            if (ConnectionConfig.SelectedScenario == ConnectionConfig.Scenario.DroneFlow &&
-                droneFlowDropdown != null)
-            {
-                ConnectionConfig.DroneFlowLevel = droneFlowDropdown.value;
-            }
-
-            playButton.interactable = false;
-            SceneManager.LoadSceneAsync("GameScene");
-            return;
-        }
-
-        if (ConnectionConfig.SelectedDrone != ConnectionConfig.DroneType.GPS)
-            return;
-
-        if (!ConnectionConfig.ConnectRequested)
-        {
-            Debug.LogWarning("PLAY bloqueado: primero CONNECT (y debe verificar bien).");
-            return;
-        }
-
-        if (ConnectionConfig.SelectedScenario == ConnectionConfig.Scenario.DroneFlow && droneFlowDropdown != null)
-        {
-            // Dropdown: Index 0 = Juego Secuencial, Index 1 = Nivel 1... etc.
-            ConnectionConfig.DroneFlowLevel = droneFlowDropdown.value;
-        }
-
-        // Conexión real aquí: se abre el canal MAVLink justo antes de cargar la escena
-        bool ok = DroneConnectionManager.Instance.Connect();
-
-        if (!ok)
-        {
-            Debug.LogError("CONNECT falló al iniciar la conexión real: " + DroneConnectionManager.Instance.LastError);
-            connectionYESImage.SetActive(false);
-            debugText.text = "Error connecting: " + DroneConnectionManager.Instance.LastError;
-            debugText.color = Color.red;
-            ConnectionConfig.ConnectRequested = false;
-            playButton.interactable = false;
-            return;
-        }
-
-        Debug.Log("CONNECT OK. Cargando GameScene...");
-        SceneManager.LoadSceneAsync("GameScene");
+        debugText.text = message;
+        debugText.color = color;
     }
+
+    private void ShowPlayError(string message)
+    {
+        debugText.text = "";
+        notifications.Show(message, NotificationKind.Error);
+    }
+
+    private void SetConnectionBusy(bool busy)
+    {
+        connectionBusy = busy;
+        connectButton.interactable = !busy;
+        UpdateFlightSelectors();
+        CreateScenarioButton.interactable = !busy;
+        SavedSenariosButton.interactable = !busy;
+        droneFlowDropdown.interactable = !busy;
+        foreach (Toggle preset in presetToggles)
+            preset.interactable = !busy;
+
+        settingsPage.SetConnectionAvailable(!busy);
+        ValidatePlay();
+    }
+
     private static ConnectionConfig.DroneType? GetRequiredScenarioDrone()
     {
         if (ConnectionConfig.SelectedScenario != ConnectionConfig.Scenario.Custom)
@@ -401,7 +491,7 @@ public class MenuController : MonoBehaviour
 
             selectedCustomScenarioText.enableAutoSizing = true;
             selectedCustomScenarioText.text =
-                $"{ConnectionConfig.CustomScenarioName}\n<size=65%>{status}</size>";
+                $"Selected: {ConnectionConfig.CustomScenarioName}\n<size=65%>{status}</size>";
         }
         else
         {
@@ -410,17 +500,8 @@ public class MenuController : MonoBehaviour
         }
     }
     private System.Diagnostics.Process telloConnectionProcess;
-    private async void ConnectTello()
+    private async Task<(bool verified, string message)> CheckTelloAsync()
     {
-        InvalidateConnect();
-        connectButton.interactable = false;
-        simulationToggle.interactable = false;
-        productionToggle.interactable = false;
-        telloToggle.interactable = false;
-        debugText.text = "Conectando con Tello…";
-        debugText.color = Color.white;
-        connectionYESImage.SetActive(false);
-
         System.Diagnostics.Process process = null;
 
         try
@@ -448,34 +529,28 @@ public class MenuController : MonoBehaviour
             string output = await ReadTelloConnectionAsync(process);
 
             if (this == null || telloConnectionProcess != process)
-                return;
+                return (false, "");
 
-            telloConnectionVerified = true;
-            debugText.text = int.TryParse(output, out int battery)
+            string message = int.TryParse(output, out int battery)
                 ? $"Tello conectado · Batería: {battery} %"
                 : "Tello conectado";
-            debugText.color = Color.green;
-            connectionYESImage.SetActive(true);
+            return (true, message);
         }
         catch (System.Exception error)
         {
             if (this == null ||
                 (process != null && telloConnectionProcess != process))
-                return;
+                return (false, "");
 
-            debugText.text = "No se pudo conectar con Tello.";
-            debugText.color = Color.red;
             Debug.LogWarning($"Tello: {error.Message}");
+            return (false, "No se pudo conectar con Tello.");
         }
         finally
         {
-            process?.Dispose();
-
-            if (this != null && (process == null || telloConnectionProcess == process))
-            {
+            if (telloConnectionProcess == process)
                 telloConnectionProcess = null;
-                RestoreTelloControls();
-            }
+
+            process?.Dispose();
         }
     }
     private static async Task<string> ReadTelloConnectionAsync(
@@ -497,15 +572,6 @@ public class MenuController : MonoBehaviour
         return (await output).Trim();
     }
 
-    private void RestoreTelloControls()
-    {
-        connectButton.interactable = true;
-        simulationToggle.interactable = true;
-        productionToggle.interactable = true;
-        telloToggle.interactable = true;
-        ValidatePlay();
-    }
-
     private void OnDisable()
     {
         var process = telloConnectionProcess;
@@ -514,6 +580,5 @@ public class MenuController : MonoBehaviour
 
         telloConnectionProcess = null;
         process.StandardInput.Close();
-        RestoreTelloControls();
     }
 }

@@ -66,6 +66,7 @@
     <Compile Include="Assets\Scripts\Coordinates\AlignWorldToAnchor.cs" />
     <Compile Include="Assets\Scripts\Drone\Connection\DroneConnectionManager.cs" />
     <Compile Include="Assets\Props&amp;TexturesAssetStore\Hanzzz\MeshDemolisher\Scripts\TextToMesh.cs" />
+    <Compile Include="Assets\Scripts\UI\PlayLoadingIndicator.cs" />
     <Compile Include="Assets\Scripts\Drone\GeoFencing\FenceGenerator.cs" />
     <Compile Include="Assets\Scripts\Results\GameResults.cs" />
     <Compile Include="Assets\Props&amp;TexturesAssetStore\Hanzzz\MeshDemolisher\Scripts\Internal\CDT\CDT_Test.cs" />
@@ -78,10 +79,12 @@
     <Compile Include="Assets\Props&amp;TexturesAssetStore\Hanzzz\MeshDemolisher\Scripts\Internal\CDT\CDT_FaceRecovery.cs" />
     <Compile Include="Assets\Scripts\Gameplay\Gates\GateTrigger.cs" />
     <Compile Include="Assets\Props&amp;TexturesAssetStore\Hanzzz\MeshDemolisher\Scripts\Internal\FloatStruct.cs" />
+    <Compile Include="Assets\Scripts\UI\Scenario\ScenarioCardHighlight.cs" />
     <Compile Include="Assets\Scripts\Drone\Telemetry\DroneTelemetry.cs" />
     <Compile Include="Assets\Props&amp;TexturesAssetStore\Hanzzz\MeshDemolisher\Scripts\Internal\CDT\CDT_DelaunayTetrahedralization.cs" />
     <Compile Include="Assets\Scripts\UI\CrossController.cs" />
     <Compile Include="Assets\Scripts\Scenario\PresetScenarios\SearchScenario.cs" />
+    <Compile Include="Assets\Scripts\UI\FloatingNotifications.cs" />
     <Compile Include="Assets\Props&amp;TexturesAssetStore\Hanzzz\MeshDemolisher\Scripts\Internal\DisjointSet.cs" />
     <Compile Include="Assets\Scripts\Scenario\Persistence\ScenarioPersistence.cs" />
     <Compile Include="Assets\Props&amp;TexturesAssetStore\Hanzzz\MeshDemolisher\Examples\Scripts\CameraController.cs" />
@@ -94,6 +97,7 @@
     <Compile Include="Assets\Props&amp;TexturesAssetStore\Hanzzz\MeshDemolisher\Scripts\Internal\CV\CV_Test.cs" />
     <Compile Include="Assets\Scripts\UI\TooltipUI.cs" />
     <Compile Include="Assets\Scripts\UI\Map\MapPositionSelector.cs" />
+    <Compile Include="Assets\Scripts\UI\MenuSettingsPage.cs" />
     <Compile Include="Assets\TutorialInfo\Scripts\Readme.cs" />
     <Compile Include="Assets\Scripts\Drone\Video\TelloVideoDisplay.cs" />
     <Compile Include="Assets\Scripts\Results\OptimalAndRealPath.cs" />

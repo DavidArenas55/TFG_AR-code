@@ -33,8 +33,17 @@ public class TelloTelemetry : MonoBehaviour
     {
         public string padStatus;
         public string joystickStatus;
+        public JoystickAlert[] joystickAlerts;
         public int[] joystickOrder;
         public Sample[] samples;
+    }
+
+    [Serializable]
+    private class JoystickAlert
+    {
+        public int id;
+        public string severity;
+        public string message;
     }
 
     [SerializeField] private string status = "Esperando telemetría";
@@ -110,7 +119,9 @@ public class TelloTelemetry : MonoBehaviour
     {
         var interval = new WaitForSecondsRealtime(0.1f);
         int sequence = 0;
+        int lastAlertId = 0;
         double lastSampleTime = Time.realtimeSinceStartupAsDouble;
+        bool telemetryInterrupted = false;
 
         while (true)
         {
@@ -127,6 +138,15 @@ public class TelloTelemetry : MonoBehaviour
                     {
                         joystickStatus = batch.joystickStatus;
                         Debug.Log($"Tello: {joystickStatus}", this);
+                    }
+                    foreach (JoystickAlert alert in batch.joystickAlerts ?? Array.Empty<JoystickAlert>())
+                    {
+                        if (alert.id <= lastAlertId)
+                            continue;
+
+                        lastAlertId = alert.id;
+                        var kind = alert.severity == "error" ? NotificationKind.Error : NotificationKind.Warning;
+                        UIManager.Instance?.ShowFlightAlert(alert.message, kind);
                     }
                     joystickOrder = batch.joystickOrder;
 
@@ -160,6 +180,12 @@ public class TelloTelemetry : MonoBehaviour
                 _ = request.Exception;
                 status = "Telemetría no disponible";
             }
+
+            bool interrupted = Time.realtimeSinceStartupAsDouble - lastSampleTime >= 3;
+            if (interrupted && !telemetryInterrupted)
+                UIManager.Instance?.ShowFlightAlert(sequence == 0 ? "No se recibe telemetría del Tello."
+                    : "Telemetría del Tello interrumpida.", NotificationKind.Error);
+            telemetryInterrupted = interrupted;
 
             yield return interval;
         }

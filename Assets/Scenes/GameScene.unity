@@ -2892,6 +2892,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::UIManager
   notificationTextObj: {fileID: 136060092}
+  flightNotificationPanel: {fileID: 21300000, guid: 086b56c038a639a49ae469fbc85d6a7b, type: 3}
 --- !u!4 &615586986
 Transform:
   m_ObjectHideFlags: 0

@@ -39,13 +39,19 @@ public static class ScenarioPersistence
         ConnectionConfig.CoordinateSystem coordinateSystem =
             ConnectionConfig.CoordinateSystem.GPS)
     {
+        return SaveScenario(scenarioName, objects, hasStopwatch, hasCountdown, countdownTime, coordinateSystem, out _);
+    }
+
+    internal static bool SaveScenario(string scenarioName, List<ScenarioObjectData> objects,
+        bool hasStopwatch, bool hasCountdown, float countdownTime,
+        ConnectionConfig.CoordinateSystem coordinateSystem, out string error)
+    {
         if (string.IsNullOrWhiteSpace(scenarioName))
         {
-            Debug.LogError("No se puede guardar un escenario sin nombre.");
+            error = "Enter a scenario name before saving.";
+            Debug.LogError(error);
             return false;
         }
-
-        Directory.CreateDirectory(ScenariosFolder);
 
         CustomScenarioSaveData data = new CustomScenarioSaveData
         {
@@ -57,21 +63,50 @@ public static class ScenarioPersistence
             countdownTime = countdownTime
         };
 
-        string json = JsonConvert.SerializeObject(data, Formatting.Indented);
-
         string filePath = Path.Combine(
             ScenariosFolder,
             MakeSafeFileName(scenarioName) + ".json"
         );
 
-        if (File.Exists(filePath))
+        string temporaryPath = null;
+        try
         {
-            Debug.LogError("Ya existe un escenario con el nombre: " + scenarioName);
+            Directory.CreateDirectory(ScenariosFolder);
+            if (File.Exists(filePath))
+            {
+                error = $"A scenario named «{scenarioName}» already exists.";
+                Debug.LogError(error);
+                return false;
+            }
+
+            string json = JsonConvert.SerializeObject(data, Formatting.Indented);
+            temporaryPath = filePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            File.WriteAllText(temporaryPath, json);
+            File.Move(temporaryPath, filePath);
+            temporaryPath = null;
+        }
+        catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException || exception is JsonException)
+        {
+            error = $"Could not save «{scenarioName}». {exception.Message}";
+            Debug.LogError(error);
             return false;
         }
+        finally
+        {
+            if (temporaryPath != null)
+            {
+                try
+                {
+                    File.Delete(temporaryPath);
+                }
+                catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+                {
+                    Debug.LogWarning($"No se pudo limpiar el fichero temporal «{temporaryPath}». {exception.Message}");
+                }
+            }
+        }
 
-        File.WriteAllText(filePath, json);
-
+        error = "";
         Debug.Log("Escenario guardado en: " + filePath);
         return true;
     }
@@ -101,7 +136,8 @@ public static class ScenarioPersistence
             return null;
         }
 
-        if (data != null && !Enum.IsDefined(typeof(ConnectionConfig.CoordinateSystem), data.coordinateSystem))
+        if (data == null || data.objects == null ||
+            !Enum.IsDefined(typeof(ConnectionConfig.CoordinateSystem), data.coordinateSystem))
         {
             Debug.LogError($"Sistema de coordenadas no válido en el escenario «{scenarioName}».");
             return null;
@@ -129,15 +165,34 @@ public static class ScenarioPersistence
 
     public static bool DeleteScenario(string scenarioName)
     {
+        return DeleteScenario(scenarioName, out _);
+    }
+
+    internal static bool DeleteScenario(string scenarioName, out string error)
+    {
         string filePath = Path.Combine(
             ScenariosFolder,
             MakeSafeFileName(scenarioName) + ".json"
         );
 
         if (!File.Exists(filePath))
+        {
+            error = $"Scenario «{scenarioName}» was not found.";
             return false;
+        }
 
-        File.Delete(filePath);
+        try
+        {
+            File.Delete(filePath);
+        }
+        catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+        {
+            error = $"Could not delete «{scenarioName}». {exception.Message}";
+            Debug.LogError(error);
+            return false;
+        }
+
+        error = "";
         return true;
     }
 

@@ -3,6 +3,7 @@ using csDronLink;
 using System;
 using System.Collections.Generic;
 using System.Net.Sockets;
+using System.Threading.Tasks;
 
 public class DroneConnectionManager : MonoBehaviour
 {
@@ -32,7 +33,27 @@ public class DroneConnectionManager : MonoBehaviour
     {
         Mode = mode;
         ComPort = comPortIfAny ?? "";
-        LastError = "";
+        bool verified = CheckLink(mode, ComPort, out string error);
+        LastError = error;
+        return verified;
+    }
+
+    internal async Task<bool> VerifyAsync(ConnectionConfig.Mode mode, string port)
+    {
+        var (verified, error) = await Task.Run(() =>
+        {
+            bool ok = CheckLink(mode, port, out string message);
+            return (ok, message);
+        });
+        Mode = mode;
+        ComPort = port;
+        LastError = error;
+        return verified;
+    }
+
+    internal static bool CheckLink(ConnectionConfig.Mode mode, string port, out string error)
+    {
+        error = "";
 
         try
         {
@@ -45,16 +66,16 @@ public class DroneConnectionManager : MonoBehaviour
             }
             else
             {
-                if (string.IsNullOrEmpty(ComPort))
+                if (string.IsNullOrEmpty(port))
                 {
-                    LastError = "Puerto COM vacío. Escribe algo tipo COM5.";
+                    error = "Puerto COM vacío. Escribe algo tipo COM5.";
                     return false;
                 }
 
-                if (!ComPort.StartsWith("COM") ||
-                    !int.TryParse(ComPort.Substring(3), out _))
+                if (!port.StartsWith("COM") ||
+                    !int.TryParse(port.Substring(3), out _))
                 {
-                    LastError = "Invalid format. Use COM5, COM12...";
+                    error = "Invalid format. Use COM5, COM12...";
                     return false;
                 }
             }
@@ -63,7 +84,7 @@ public class DroneConnectionManager : MonoBehaviour
         }
         catch (Exception e)
         {
-            LastError = e.Message;
+            error = e.Message;
             return false;
         }
     }
@@ -75,13 +96,7 @@ public class DroneConnectionManager : MonoBehaviour
 
         try
         {
-            dron = new Dron();
-
-            if (Mode == ConnectionConfig.Mode.Simulation)
-                dron.Conectar("simulacion", freq: 20);
-            else
-                dron.Conectar("produccion", ComPort, freq: 20);
-
+            dron = OpenLink(Mode, ComPort);
             IsConnected = true;
             return true;
         }
@@ -92,6 +107,36 @@ public class DroneConnectionManager : MonoBehaviour
             dron = null;
             return false;
         }
+    }
+
+    internal async Task<bool> ConnectAsync()
+    {
+        Disconnect();
+        ConnectionConfig.Mode mode = Mode;
+        string port = ComPort;
+
+        try
+        {
+            dron = await Task.Run(() => OpenLink(mode, port));
+            IsConnected = true;
+            return true;
+        }
+        catch (Exception error)
+        {
+            LastError = error.Message;
+            return false;
+        }
+    }
+
+    private static Dron OpenLink(ConnectionConfig.Mode mode, string port)
+    {
+        var connection = new Dron();
+        if (mode == ConnectionConfig.Mode.Simulation)
+            connection.Conectar("simulacion", freq: 20);
+        else
+            connection.Conectar("produccion", port, freq: 20);
+
+        return connection;
     }
 
     public void Disconnect()

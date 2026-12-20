@@ -25,12 +25,12 @@ def pilot(tello, telemetry, stop_requested):
         pygame.display.init()
         pygame.joystick.init()
         if not pygame.joystick.get_count():
-            status("Conecta el joystick antes de pulsar Play")
+            status("Conecta el joystick antes de pulsar Play", alert="warning")
             return
 
         mando = pygame.joystick.Joystick(0)
         if mando.get_numaxes() < 2 or mando.get_numbuttons() < 10:
-            status("El joystick requiere dos ejes y diez botones")
+            status("El joystick requiere dos ejes y diez botones", alert="error")
             return
 
         instance = mando.get_instance_id()
@@ -43,7 +43,7 @@ def pilot(tello, telemetry, stop_requested):
         while not stop_requested.is_set():
             if any(event.type == pygame.JOYDEVICEREMOVED and event.instance_id == instance
                    for event in pygame.event.get()):
-                status("Joystick desconectado")
+                status("Joystick desconectado", alert="error")
                 return
 
             now = time.monotonic()
@@ -63,9 +63,9 @@ def pilot(tello, telemetry, stop_requested):
                 tello.send_rc_control(*order)
             elif select and not previous_select and not start:
                 if any(order) or flight_buttons:
-                    status("Suelta los controles y vuelve a pulsar Select")
+                    status("Suelta los controles y vuelve a pulsar Select", alert="warning")
                 elif now - last_packet >= 1 or state.get("yaw") is None:
-                    status("Esperando telemetría reciente para despegar")
+                    status("Esperando telemetría reciente para despegar", alert="warning")
                 elif not stop_requested.is_set():
                     telemetry.begin_flight(state["yaw"])
                     status("Despegando")
@@ -76,16 +76,16 @@ def pilot(tello, telemetry, stop_requested):
                     if answer != "ok":
                         if "high temp" in answer:
                             landing_needed = False
-                            status("Despegue rechazado por temperatura alta")
+                            status("Despegue rechazado por temperatura alta", alert="error")
                         else:
-                            status(f"Despegue sin confirmar: {response}")
+                            status(f"Despegue sin confirmar: {response}", alert="error")
                         return
                     tello.is_flying = True
                     status("En vuelo · Start para aterrizar")
             previous_select = select
             stop_requested.wait(0.05)
     except Exception as error:
-        status(f"Joystick Tello: {error}")
+        status(f"Joystick Tello: {error}", alert="error")
     finally:
         try:
             telemetry.set_joystick_order((0, 0, 0, 0))
@@ -99,7 +99,7 @@ def pilot(tello, telemetry, stop_requested):
                         tello.land()
                     status("Aterrizaje confirmado · Vuelve al menú para otro vuelo")
                 except Exception as error:
-                    status(f"Aterrizaje sin confirmar: {error}")
+                    status(f"Aterrizaje sin confirmar: {error}", alert="error")
                     print(f"Tello: aterrizaje sin confirmar: {error}", file=sys.stderr, flush=True)
         finally:
             if pygame is not None:

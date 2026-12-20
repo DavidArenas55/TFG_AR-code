@@ -2,6 +2,8 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using System;
+using System.Collections.Generic;
+using System.IO;
 
 public class SavedScenariosController : MonoBehaviour
 {
@@ -23,6 +25,7 @@ public class SavedScenariosController : MonoBehaviour
     private string selectedScenarioName;
     private Button selectedButton;
     private Color selectedButtonNormalColor;
+    internal FloatingNotifications Notifications { private get; set; }
     public event Action Closed;
 
     void Start()
@@ -60,7 +63,18 @@ public class SavedScenariosController : MonoBehaviour
         var local = CreateColumn(columns.transform, "Local", LocalAccent, font);
         var gps = CreateColumn(columns.transform, "GPS", GpsAccent, font);
 
-        var scenarioNames = ScenarioPersistence.GetSavedScenarioNames();
+        List<string> scenarioNames;
+        try
+        {
+            scenarioNames = ScenarioPersistence.GetSavedScenarioNames();
+        }
+        catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+        {
+            Debug.LogError($"Could not list saved scenarios. {error.Message}");
+            Notifications?.Show("Could not read the saved scenarios folder.", NotificationKind.Error);
+            return;
+        }
+
         scenarioNames.Sort(StringComparer.CurrentCultureIgnoreCase);
         foreach (string scenarioName in scenarioNames)
         {
@@ -176,6 +190,7 @@ public class SavedScenariosController : MonoBehaviour
     {
         if (string.IsNullOrEmpty(selectedScenarioName))
         {
+            Notifications?.Show("Select a scenario to load.", NotificationKind.Warning);
             return;
         }
 
@@ -184,6 +199,8 @@ public class SavedScenariosController : MonoBehaviour
 
         if (data == null)
         {
+            Notifications?.Show($"Could not load «{selectedScenarioName}». The file is missing or invalid.",
+                NotificationKind.Error);
             return;
         }
 
@@ -201,30 +218,37 @@ public class SavedScenariosController : MonoBehaviour
         ConnectionConfig.SelectedScenario = ConnectionConfig.Scenario.Custom;
         ConnectionConfig.CustomScenarioName = selectedScenarioName;
 
-        UnityEngine.SceneManagement.SceneManager.LoadScene("MenuScene");
+        Notifications?.Show($"Scenario loaded: {ConnectionConfig.CustomScenarioName}", NotificationKind.Success);
+        OnBackClicked();
     }
     void OnDeleteClicked()
     {
         if (string.IsNullOrEmpty(selectedScenarioName))
         {
-            Debug.Log("No hay ningún escenario seleccionado.");
+            Notifications?.Show("Select a scenario to delete.", NotificationKind.Warning);
             return;
         }
 
-        bool deleted = ScenarioPersistence.DeleteScenario(selectedScenarioName);
+        string scenarioName = selectedScenarioName;
+        bool deleted = ScenarioPersistence.DeleteScenario(scenarioName, out string error);
 
         if (deleted)
         {
             ClearScenarioList();
             LoadScenarioList();
 
-            if (ConnectionConfig.CustomScenarioName == selectedScenarioName)
+            if (ConnectionConfig.CustomScenarioName == scenarioName)
             {
                 ConnectionConfig.CustomScenarioName = "";
                 ConnectionConfig.SelectedScenario = ConnectionConfig.Scenario.None;
                 ConnectionConfig.CustomCoordinateSystem = ConnectionConfig.CoordinateSystem.GPS;
             }
 
+            Notifications?.Show($"Scenario deleted: {scenarioName}", NotificationKind.Success);
+        }
+        else
+        {
+            Notifications?.Show(error, NotificationKind.Error);
         }
     }
     public void ClearSelection()
