@@ -17,6 +17,7 @@ public class ScenarioCreatorController : MonoBehaviour
     public Toggle wallToggle;
     public Toggle HtakeoffToggle;
     public Toggle HlandToggle;
+    [SerializeField] private Sprite objectCardSprite;
 
     [Header("Gem Selection")]
     public Toggle bigGem1Toggle;
@@ -75,7 +76,6 @@ public class ScenarioCreatorController : MonoBehaviour
     public Button removeGameObjectButton;
 
     [Header("Save")]
-    public Text debugText2;
     public Button saveScenarioButton;
 
     [Header("References")]
@@ -83,6 +83,13 @@ public class ScenarioCreatorController : MonoBehaviour
     public ScenarioCreatorWindowController scenarioCreatorWindowController;
 
     private bool isUpdatingToggles = false;
+    private Toggle[] objectCards;
+    private Toggle[] gemCards;
+    private readonly Dictionary<string, (Toggle Toggle, Sprite Preview)> cardsByType = new();
+    private Button objectsTab;
+    private Button gemsTab;
+    private Button openInfoButton;
+    private TooltipUI openTooltip;
 
     private GameObject selectedListItem = null;
     private int selectedItemId = -1;
@@ -97,25 +104,34 @@ public class ScenarioCreatorController : MonoBehaviour
 
     private void Start()
     {
-        ringToggle.onValueChanged.AddListener((val) => { if (val) OnRingSelected(); });
-        arcToggle.onValueChanged.AddListener((val) => { if (val) OnStandardObstacleSelected(arcToggle); });
-        tunnelToggle.onValueChanged.AddListener((val) => { if (val) OnStandardObstacleSelected(tunnelToggle); });
-        squareToggle.onValueChanged.AddListener((val) => { if (val) OnStandardObstacleSelected(squareToggle); });
-        cylinderToggle.onValueChanged.AddListener((val) => { if (val) OnCylinderSelected(); });
-        HtakeoffToggle.onValueChanged.AddListener((val) => { if (val) OnHTakeOffSelected(); });
-        HlandToggle.onValueChanged.AddListener((val) => { if (val) OnHLand(); });
-        wallToggle.onValueChanged.AddListener((val) => { if (val) OnWallSelected(); });
+        objectCards = new[] { ringToggle, arcToggle, cylinderToggle, tunnelToggle, squareToggle,
+            wallToggle, HtakeoffToggle, HlandToggle };
+        gemCards = new[] { bigGem1Toggle, bigGem2Toggle, gem1Toggle, gem2Toggle, gem3Toggle,
+            gem4Toggle, gem5Toggle, gem6Toggle, gem7Toggle, gem8Toggle };
+        System.Action[] objectActions = { OnRingSelected, () => OnStandardObstacleSelected(arcToggle),
+            OnCylinderSelected, () => OnStandardObstacleSelected(tunnelToggle),
+            () => OnStandardObstacleSelected(squareToggle), OnWallSelected, OnHTakeOffSelected, OnHLand };
+        string[] objectTypes = { "Ring", "Arc", "Cylinder", "Tunnel", "Square", "Wall", "HTakeoff", "HLand" };
+        TooltipUI sharedHelp = HlandToggle.GetComponentInChildren<TooltipUI>(true);
+        for (int i = 0; i < objectCards.Length; i++)
+            SetupObjectCard(objectCards[i], objectTypes[i], objectActions[i], i, sharedHelp);
 
-        bigGem1Toggle.onValueChanged.AddListener((val) => { if (val) OnGemSelected(bigGem1Toggle); });
-        bigGem2Toggle.onValueChanged.AddListener((val) => { if (val) OnGemSelected(bigGem2Toggle); });
-        gem1Toggle.onValueChanged.AddListener((val) => { if (val) OnGemSelected(gem1Toggle); });
-        gem2Toggle.onValueChanged.AddListener((val) => { if (val) OnGemSelected(gem2Toggle); });
-        gem3Toggle.onValueChanged.AddListener((val) => { if (val) OnGemSelected(gem3Toggle); });
-        gem4Toggle.onValueChanged.AddListener((val) => { if (val) OnGemSelected(gem4Toggle); });
-        gem5Toggle.onValueChanged.AddListener((val) => { if (val) OnGemSelected(gem5Toggle); });
-        gem6Toggle.onValueChanged.AddListener((val) => { if (val) OnGemSelected(gem6Toggle); });
-        gem7Toggle.onValueChanged.AddListener((val) => { if (val) OnGemSelected(gem7Toggle); });
-        gem8Toggle.onValueChanged.AddListener((val) => { if (val) OnGemSelected(gem8Toggle); });
+        for (int i = 0; i < gemCards.Length; i++)
+        {
+            Toggle gem = gemCards[i];
+            string type = i < 2 ? $"BigGem{i + 1}" : $"Gem{i - 1}";
+            SetupObjectCard(gem, type, () => OnGemSelected(gem), i, sharedHelp, showName: false);
+        }
+
+        Text labelStyle = ringToggle.GetComponentInChildren<Text>(true);
+        Transform galleryParent = ringToggle.transform.parent;
+        objectsTab = CreateGalleryButton(galleryParent, labelStyle, "Objects", new Vector2(-780, 899),
+            new Vector2(310, 93), 53);
+        gemsTab = CreateGalleryButton(galleryParent, labelStyle, "Gems", new Vector2(-446, 899),
+            new Vector2(310, 93), 53);
+        objectsTab.onClick.AddListener(() => SelectGallery(showGems: false));
+        gemsTab.onClick.AddListener(() => SelectGallery(showGems: true));
+        SelectGallery(showGems: false);
 
         clockwiseToggle.onValueChanged.AddListener(OnClockwiseSelected);
         counterclockwiseToggle.onValueChanged.AddListener(OnCounterclockwiseSelected);
@@ -167,10 +183,148 @@ public class ScenarioCreatorController : MonoBehaviour
         UpdateCoordinateLabels();
 
         if (mapPositionSelector != null)
+        {
             mapPositionSelector.PositionSelected += OnPositionSelected;
+            mapPositionSelector.VisibilityChanged += OnMapVisibilityChanged;
+            if (mapPositionSelector.placeOnMapButton != null)
+                mapPositionSelector.placeOnMapButton.onClick.AddListener(CloseObjectInfo);
+        }
 
         InitInputsState();
     }
+
+    private void SetupObjectCard(Toggle toggle, string type, System.Action onSelected, int index,
+        TooltipUI sharedHelp, bool showName = true)
+    {
+        Image preview = System.Array.Find(toggle.GetComponentsInChildren<Image>(true),
+            image => image.transform.parent == toggle.transform && image != toggle.targetGraphic);
+        cardsByType.Add(type, (toggle, preview.sprite));
+        Text label = toggle.GetComponentInChildren<Text>(true);
+        var toggleRect = (RectTransform)toggle.transform;
+        toggleRect.anchoredPosition = new Vector2(-1576f + index % 5 * 448f, 705f - index / 5 * 221f);
+        preview.rectTransform.anchorMin = preview.rectTransform.anchorMax = new Vector2(.5f, .5f);
+        preview.rectTransform.anchoredPosition = showName ? new Vector2(12f, 22f) : Vector2.zero;
+        preview.rectTransform.sizeDelta = showName ? new Vector2(260f, 165f) : new Vector2(260f, 188f);
+        preview.preserveAspect = true;
+
+        var card = new GameObject("Object card", typeof(RectTransform), typeof(Image));
+        var cardRect = (RectTransform)card.transform;
+        cardRect.SetParent(toggle.transform, false);
+        cardRect.SetAsFirstSibling();
+        cardRect.anchoredPosition = Vector2.zero;
+        cardRect.sizeDelta = new Vector2(402f, 210f);
+        Image surface = card.GetComponent<Image>();
+        surface.sprite = objectCardSprite;
+        surface.type = Image.Type.Sliced;
+        surface.color = new Color32(255, 251, 242, 235);
+
+        label.rectTransform.anchorMin = label.rectTransform.anchorMax = new Vector2(.5f, .5f);
+        label.rectTransform.anchoredPosition = new Vector2(0, -80f);
+        label.rectTransform.sizeDelta = new Vector2(382f, 42f);
+        label.alignment = TextAnchor.MiddleCenter;
+        label.resizeTextForBestFit = true;
+        label.resizeTextMinSize = 24;
+        label.resizeTextMaxSize = 38;
+        label.horizontalOverflow = HorizontalWrapMode.Wrap;
+        label.verticalOverflow = VerticalWrapMode.Truncate;
+        label.enabled = showName;
+
+        toggle.targetGraphic.gameObject.SetActive(false);
+        toggle.graphic = null;
+        toggle.targetGraphic = surface;
+        toggle.transition = Selectable.Transition.None;
+        var highlight = toggle.gameObject.AddComponent<ScenarioCardHighlight>();
+        highlight.Initialize(toggle, surface);
+        toggle.onValueChanged.AddListener(selected =>
+        {
+            CloseObjectInfo();
+            if (selected)
+                onSelected();
+            else
+                toggle.SetIsOnWithoutNotify(true);
+
+            highlight.Refresh();
+        });
+
+        TooltipUI help = preview.GetComponent<TooltipUI>();
+        if (help != null)
+            help.enabled = false;
+
+        Button info = CreateGalleryButton(toggle.transform, label, "i", new Vector2(-160f, 62f),
+            new Vector2(66f, 66f), 44);
+        info.name = "Object information";
+        info.onClick.AddListener(() => ToggleObjectInfo(info, help != null ? help : sharedHelp,
+            help == null ? "Marks the take-off point in the scenario." : null));
+    }
+
+    private Button CreateGalleryButton(Transform parent, Text style, string caption,
+        Vector2 position, Vector2 size, int fontSize)
+    {
+        var item = new GameObject(caption, typeof(RectTransform), typeof(Image), typeof(Button));
+        var rect = (RectTransform)item.transform;
+        rect.SetParent(parent, false);
+        rect.anchoredPosition = position;
+        rect.sizeDelta = size;
+        Image surface = item.GetComponent<Image>();
+        surface.sprite = objectCardSprite;
+        surface.type = Image.Type.Sliced;
+        var button = item.GetComponent<Button>();
+        button.targetGraphic = surface;
+
+        Text text = Instantiate(style, rect, false);
+        text.enabled = true;
+        text.text = caption;
+        text.fontStyle = FontStyle.Bold;
+        text.resizeTextForBestFit = false;
+        text.fontSize = fontSize;
+        text.raycastTarget = false;
+        text.rectTransform.anchorMin = Vector2.zero;
+        text.rectTransform.anchorMax = Vector2.one;
+        text.rectTransform.offsetMin = Vector2.zero;
+        text.rectTransform.offsetMax = Vector2.zero;
+        return button;
+    }
+
+    private void SelectGallery(bool showGems)
+    {
+        CloseObjectInfo();
+        Toggle[] visible = showGems ? gemCards : objectCards;
+        Toggle[] hidden = showGems ? objectCards : gemCards;
+        if (System.Array.Exists(hidden, card => card.isOn))
+            DeselectAllExcluding("None", null);
+
+        foreach (Toggle card in hidden)
+            card.gameObject.SetActive(false);
+        foreach (Toggle card in visible)
+            card.gameObject.SetActive(true);
+
+        Color active = new Color32(215, 225, 251, 255);
+        Color idle = new Color32(255, 251, 242, 235);
+        objectsTab.image.color = showGems ? idle : active;
+        gemsTab.image.color = showGems ? active : idle;
+    }
+
+    private void ToggleObjectInfo(Button button, TooltipUI tooltip, string message)
+    {
+        bool wasOpen = openInfoButton == button;
+        CloseObjectInfo();
+        if (wasOpen)
+            return;
+
+        openInfoButton = button;
+        openTooltip = tooltip;
+        tooltip.ShowAt((RectTransform)button.transform, message);
+    }
+
+    internal void CloseObjectInfo()
+    {
+        if (openTooltip != null)
+            openTooltip.Hide();
+
+        openTooltip = null;
+        openInfoButton = null;
+    }
+
     void InitInputsState()
     {
         DeselectAllExcluding("None", null);
@@ -214,8 +368,6 @@ public class ScenarioCreatorController : MonoBehaviour
     }
     bool HasValidCoordinates()
     {
-        if (debugText2 != null) debugText2.text = "";
-
         // Verificación de comas (cultura español), bloqueando puntos de forma obligatoria
         string latStr = latitudeInputField.text;
         string lonStr = longitudeInputField.text;
@@ -416,8 +568,6 @@ public class ScenarioCreatorController : MonoBehaviour
             else if (destroyCollideToggle.isOn) destMethod = "Collide";
         }
 
-        if (debugText2 != null) { debugText2.text = ""; debugText2.color = Color.white; }
-
         // ADVERTENCIA DE LÍMITE DE PAREDES PARA GEOFENCES
         if (objectType == "Wall")
         {
@@ -492,7 +642,33 @@ public class ScenarioCreatorController : MonoBehaviour
             if (obj.numberOfGems.HasValue) infoParts.Add($"Gems: {obj.numberOfGems.Value}");
             if (obj.destructionMethod != null) infoParts.Add($"Destroy: {obj.destructionMethod}");
 
-            listItem.GetComponentInChildren<Text>().text = string.Join(" | ", infoParts);
+            Text itemLabel = listItem.GetComponentInChildren<Text>();
+            itemLabel.horizontalOverflow = HorizontalWrapMode.Wrap;
+            itemLabel.text = string.Join(" | ", infoParts);
+
+            var rowLayout = listItem.AddComponent<HorizontalLayoutGroup>();
+            rowLayout.padding = new RectOffset(26, 26, 9, 9);
+            rowLayout.spacing = 18f;
+            rowLayout.childAlignment = TextAnchor.MiddleLeft;
+            rowLayout.childControlWidth = true;
+            rowLayout.childControlHeight = true;
+            rowLayout.childForceExpandWidth = false;
+            rowLayout.childForceExpandHeight = false;
+            listItem.GetComponent<LayoutElement>().preferredHeight = -1;
+
+            if (obj.type != null && cardsByType.TryGetValue(obj.type, out var card) && card.Preview != null)
+            {
+                var thumbnail = new GameObject("Object thumbnail", typeof(Image), typeof(LayoutElement));
+                thumbnail.transform.SetParent(listItem.transform, false);
+                thumbnail.transform.SetAsFirstSibling();
+                Image image = thumbnail.GetComponent<Image>();
+                image.sprite = card.Preview;
+                image.preserveAspect = true;
+                image.raycastTarget = false;
+                LayoutElement size = thumbnail.GetComponent<LayoutElement>();
+                size.minWidth = size.preferredWidth = 72f;
+                size.minHeight = size.preferredHeight = 64f;
+            }
 
             // Preparar botón para selección
             int currentId = obj.id;
@@ -540,24 +716,9 @@ public class ScenarioCreatorController : MonoBehaviour
     }
     string GetSelectedObjectType()
     {
-        if (ringToggle.isOn) return "Ring";
-        if (arcToggle.isOn) return "Arc";
-        if (cylinderToggle.isOn) return "Cylinder";
-        if (tunnelToggle.isOn) return "Tunnel";
-        if (squareToggle.isOn) return "Square";
-        if (wallToggle.isOn) return "Wall";
-        if (HtakeoffToggle.isOn) return "HTakeoff";
-        if (HlandToggle.isOn) return "HLand";
-        if (bigGem1Toggle.isOn) return "BigGem1";
-        if (bigGem2Toggle.isOn) return "BigGem2";
-        if (gem1Toggle.isOn) return "Gem1";
-        if (gem2Toggle.isOn) return "Gem2";
-        if (gem3Toggle.isOn) return "Gem3";
-        if (gem4Toggle.isOn) return "Gem4";
-        if (gem5Toggle.isOn) return "Gem5";
-        if (gem6Toggle.isOn) return "Gem6";
-        if (gem7Toggle.isOn) return "Gem7";
-        if (gem8Toggle.isOn) return "Gem8";
+        foreach (var card in cardsByType)
+            if (card.Value.Toggle.isOn)
+                return card.Key;
         return "Unknown";
     }
     void OnSaveClicked()
@@ -585,6 +746,7 @@ public class ScenarioCreatorController : MonoBehaviour
 
         bool hasCountdown = countdownToggle.isOn;
         float countdownTime = 0f;
+        bool usedDefaultCountdown = false;
 
         if (hasCountdown)
         {
@@ -595,13 +757,7 @@ public class ScenarioCreatorController : MonoBehaviour
             else
             {
                 countdownTime = 360f;
-
-                if (debugText2 != null)
-                {
-                    debugText2.text =
-                        "Countdown time not valid. The default value of 6 minutes will be used.";
-                    debugText2.color = Color.yellow;
-                }
+                usedDefaultCountdown = true;
             }
         }
 
@@ -633,7 +789,11 @@ public class ScenarioCreatorController : MonoBehaviour
         // Confirmar la creación sin recuperar el escenario anterior.
         scenarioCreatorWindowController.ConfirmSaved();
 
-        Notifications?.Show($"Scenario saved: {scenarioName}", NotificationKind.Success);
+        if (usedDefaultCountdown)
+            Notifications?.Show($"Scenario saved: {scenarioName}. Invalid countdown. Using 6 minutes.",
+                NotificationKind.Warning);
+        else
+            Notifications?.Show($"Scenario saved: {scenarioName}", NotificationKind.Success);
         ScenarioSaved?.Invoke();
     }
     void DeselectAllExcluding(string groupType, Toggle activeToggle)
@@ -655,12 +815,8 @@ public class ScenarioCreatorController : MonoBehaviour
             {
                 t.SetIsOnWithoutNotify(false);
             }
-        }
 
-        // Si se envió null (limpieza total en InitInputsState), apagamos el activo por si acaso
-        if (activeToggle == null)
-        {
-            foreach (Toggle t in allObjectToggles) t.SetIsOnWithoutNotify(false);
+            t.GetComponent<ScenarioCardHighlight>().Refresh();
         }
 
         // Estabilizamos configuraciones base de Input y Setup Toggles
@@ -853,10 +1009,17 @@ public class ScenarioCreatorController : MonoBehaviour
         if (on) destroyShootToggle.isOn = false;
         else if (!destroyShootToggle.isOn) destroyCollideToggle.isOn = true;
     }
+    private void OnMapVisibilityChanged(bool visible)
+    {
+        objectsTab.gameObject.SetActive(!visible);
+        gemsTab.gameObject.SetActive(!visible);
+    }
+
     private void OnPositionSelected(double latitude, double longitude)
     {
-        latitudeInputField.text = latitude.ToString("F8");
-        longitudeInputField.text = longitude.ToString("F8");
+        string format = UsesCartesianCoordinates ? "0.00" : "F8";
+        latitudeInputField.text = latitude.ToString(format);
+        longitudeInputField.text = longitude.ToString(format);
     }
     private static bool UsesCartesianCoordinates =>
         ConnectionConfig.CustomCoordinateSystem == ConnectionConfig.CoordinateSystem.Local;
@@ -868,12 +1031,6 @@ public class ScenarioCreatorController : MonoBehaviour
         longitudeLabel.text = isLocal ? "Z (m):" : "Longitude:";
         altitudeLabel.text = isLocal ? "Y (m):" : "Altitude (m):";
 
-        // El mapa del DroneLab solo admite coordenadas GPS.
-        if (mapPositionSelector != null &&
-            mapPositionSelector.placeOnMapButton != null)
-        {
-            mapPositionSelector.placeOnMapButton.interactable = !isLocal;
-        }
     }
     void SetCoordinateSystem(ConnectionConfig.CoordinateSystem system)
     {
@@ -904,11 +1061,12 @@ public class ScenarioCreatorController : MonoBehaviour
         longitudeInputField.text = "";
         altitudeInputField.text = "";
 
-        if (debugText2 != null)
-            debugText2.text = "";
     }
     public void ResetCreator()
     {
+        if (objectsTab != null)
+            SelectGallery(showGems: false);
+
         // Limpiar el formulario.
         scenarioNameInputField.text = "";
 
@@ -923,8 +1081,6 @@ public class ScenarioCreatorController : MonoBehaviour
         numberOfGemsInputField.text = "";
         timeLimitInputField.text = "";
 
-        if (debugText2 != null)
-            debugText2.text = "";
 
         // Restablecer los controles.
         InitInputsState();

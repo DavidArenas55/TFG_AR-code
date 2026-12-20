@@ -52,6 +52,7 @@ public class ScenarioCreatorWindowController : MonoBehaviour
 
     public void Close()
     {
+        scenarioCreatorController?.CloseObjectInfo();
         if (isCreating)
         {
             // Cancelar la creación y recuperar los datos anteriores.
@@ -70,6 +71,7 @@ public class ScenarioCreatorWindowController : MonoBehaviour
 
     public void ConfirmSaved()
     {
+        scenarioCreatorController?.CloseObjectInfo();
         // El nuevo escenario sustituye al anterior.
         isCreating = false;
         previousObjects = null;

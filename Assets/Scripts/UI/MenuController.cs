@@ -19,7 +19,6 @@ public class MenuController : MonoBehaviour
     private Text simulationLabel;
     private Color simulationLabelColor;
     public InputField comInputField;
-    public Text debugText;
     public Button connectButton; public Button playButton;
 
     [Header("Settings Style")]
@@ -48,7 +47,6 @@ public class MenuController : MonoBehaviour
     public Transform ScrollViewContent;
     public GameObject listItemPrefab;
     public Button removeGameObjectButton;
-    public Text debugText2;
     public Button saveScenarioButton;
     public MapPositionSelector mapPositionSelector;
     public ScenarioCreatorWindowController scenarioCreatorWindowController;
@@ -325,7 +323,6 @@ public class MenuController : MonoBehaviour
             bool verified;
             if (isTello)
             {
-                SetConnectionStatus("Conectando con Tello…", new Color32(52, 59, 69, 255));
                 var (telloVerified, message) = await CheckTelloAsync();
                 if (this == null || !isActiveAndEnabled)
                     return;
@@ -406,7 +403,6 @@ public class MenuController : MonoBehaviour
         }
 
         ConnectionConfig.ConnectRequested = true;
-        SetConnectionStatus("Connection verified.", new Color32(24, 107, 47, 255));
         return true;
     }
 
@@ -435,18 +431,10 @@ public class MenuController : MonoBehaviour
     void InvalidateConnect()
     {
         ConnectionConfig.ConnectRequested = false;
-        SetConnectionStatus("", new Color32(52, 59, 69, 255));
-    }
-
-    private void SetConnectionStatus(string message, Color color)
-    {
-        debugText.text = message;
-        debugText.color = color;
     }
 
     private void ShowPlayError(string message)
     {
-        debugText.text = "";
         notifications.Show(message, NotificationKind.Error);
     }
 

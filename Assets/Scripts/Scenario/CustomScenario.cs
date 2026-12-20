@@ -37,6 +37,16 @@ public static class CustomScenario
         return position + Vector3.down;
     }
 
+    internal static Quaternion GateSpawnRotation(string type, float heading)
+    {
+        return type switch
+        {
+            "Arc" or "Square" => Quaternion.Euler(0, heading + 180f + 18f, 0),
+            "Tunnel" => Quaternion.Euler(90, heading + 90f, 0),
+            _ => Quaternion.Euler(90, heading, 0)
+        };
+    }
+
     public static int Load(
         Transform parent,
         WorldAnchor worldAnchor,
@@ -62,7 +72,7 @@ public static class CustomScenario
         {
             Vector3 position = GetObjectPosition(obj, worldAnchor, takeoffFrame);
             float heading = takeoffHeading + (float)obj.heading;
-            Quaternion rotation = Quaternion.Euler(90, heading, 0);
+            Quaternion rotation = GateSpawnRotation(obj.type, heading);
 
             GameObject instantiatedObj = null;
 
@@ -79,25 +89,16 @@ public static class CustomScenario
                     break;
 
                 case "Arc":
-                    rotation = Quaternion.Euler(
-                        0, heading + 180f + 18f, 0);
-
                     instantiatedObj = Object.Instantiate(
                         arc, position, rotation, parent);
                     break;
 
                 case "Tunnel":
-                    rotation = Quaternion.Euler(
-                        90, heading + 90f, 0);
-
                     instantiatedObj = Object.Instantiate(
                         tunnel, position, rotation, parent);
                     break;
 
                 case "Square":
-                    rotation = Quaternion.Euler(
-                        0, heading + 180f + 18f, 0);
-
                     Vector3 squarePosition = takeoffFrame.HasValue ? position : position + 2f * Vector3.down;
                     instantiatedObj = Object.Instantiate(
                         square, squarePosition, rotation, parent);

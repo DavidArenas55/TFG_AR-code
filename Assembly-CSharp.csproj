@@ -83,8 +83,8 @@
     <Compile Include="Assets\Scripts\Drone\Telemetry\DroneTelemetry.cs" />
     <Compile Include="Assets\Props&amp;TexturesAssetStore\Hanzzz\MeshDemolisher\Scripts\Internal\CDT\CDT_DelaunayTetrahedralization.cs" />
     <Compile Include="Assets\Scripts\UI\CrossController.cs" />
-    <Compile Include="Assets\Scripts\Scenario\PresetScenarios\SearchScenario.cs" />
     <Compile Include="Assets\Scripts\UI\FloatingNotifications.cs" />
+    <Compile Include="Assets\Scripts\Scenario\PresetScenarios\SearchScenario.cs" />
     <Compile Include="Assets\Props&amp;TexturesAssetStore\Hanzzz\MeshDemolisher\Scripts\Internal\DisjointSet.cs" />
     <Compile Include="Assets\Scripts\Scenario\Persistence\ScenarioPersistence.cs" />
     <Compile Include="Assets\Props&amp;TexturesAssetStore\Hanzzz\MeshDemolisher\Examples\Scripts\CameraController.cs" />

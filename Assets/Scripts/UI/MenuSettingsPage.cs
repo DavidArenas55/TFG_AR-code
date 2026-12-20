@@ -127,7 +127,7 @@ internal sealed class MenuSettingsPage
         CreateLabel(audio, "70%", new Vector2(1175f, -56f), new Vector2(220f, 100f), 61);
         CreateVolumePreview(audio);
 
-        backButton = CreateButton(page, "BACK", new Vector2(1480f, -894f), new Vector2(700f, 150f));
+        backButton = CreateButton(page, "BACK", new Vector2(-1500f, -894f), new Vector2(700f, 150f));
         backButton.onClick.AddListener(Close);
         SetConnectionAvailable(connectButton.interactable);
     }

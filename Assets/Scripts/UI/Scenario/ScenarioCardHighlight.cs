@@ -11,10 +11,10 @@ internal sealed class ScenarioCardHighlight : MonoBehaviour, IPointerEnterHandle
     private Toggle toggle;
     private bool pointerInside;
 
-    public void Initialize(Toggle scenarioToggle)
+    public void Initialize(Toggle scenarioToggle, Graphic surface = null)
     {
         toggle = scenarioToggle;
-        outline = gameObject.AddComponent<Outline>();
+        outline = (surface != null ? surface.gameObject : gameObject).AddComponent<Outline>();
         outline.useGraphicAlpha = false;
         Refresh();
     }

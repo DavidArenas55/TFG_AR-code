@@ -3,6 +3,7 @@ using UnityEngine.SceneManagement;
 
 public class SceneManagement : MonoBehaviour
 {
+    private bool leavingSimulation;
  
     public void LoadOpenGameScene()
     {
@@ -15,6 +16,41 @@ public class SceneManagement : MonoBehaviour
     }
 
     public void EndGameAndLoadResults()
+    {
+        if (leavingSimulation)
+            return;
+
+        StopGamePresentation();
+        LoadResultsScene();
+    }
+
+    internal void AbandonSimulation()
+    {
+        if (leavingSimulation || ConnectionConfig.SelectedDrone != ConnectionConfig.DroneType.GPS ||
+            ConnectionConfig.SelectedMode != ConnectionConfig.Mode.Simulation)
+            return;
+
+        leavingSimulation = true;
+        var timer = FindFirstObjectByType<RaceTimer>();
+        if (timer != null)
+            timer.StopTimer();
+
+        StopGamePresentation();
+        DroneConnectionManager.Instance?.Disconnect();
+        GameResults.Reset();
+        ConnectionConfig.SelectedScenario = ConnectionConfig.Scenario.None;
+        ConnectionConfig.DroneFlowLevel = 0;
+        ConnectionConfig.CustomCoordinateSystem = ConnectionConfig.CoordinateSystem.GPS;
+        ConnectionConfig.CustomScenarioObjects.Clear();
+        ConnectionConfig.CustomScenarioName = "";
+        ConnectionConfig.CustomHasStopwatch = false;
+        ConnectionConfig.CustomHasCountdown = false;
+        ConnectionConfig.CustomCountdownTime = 0f;
+        ConnectionConfig.ConnectRequested = false;
+        LoadMenuScene();
+    }
+
+    private void StopGamePresentation()
     {
         // Detener el vídeo
         WebCamDisplay webcamDisplay = FindFirstObjectByType<WebCamDisplay>();
@@ -36,8 +72,6 @@ public class SceneManagement : MonoBehaviour
             Destroy(telemetryController.gameObject);
         }
 
-        // Cargar la escena de resultados
-        LoadResultsScene();
     }
 
     public void LoadResultsScene()
