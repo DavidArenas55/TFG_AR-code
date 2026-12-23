@@ -7,4 +7,5 @@ Builds/
 Logs/
 UserSettings/
 MemoryCaptures/
+*.csproj.Backup*.tmp
 /AGENTS.md
